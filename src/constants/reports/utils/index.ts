@@ -10,6 +10,7 @@ import GeoJSON from "ol/format/GeoJSON";
 import VectorSource from "ol/source/Vector";
 import { Style } from "ol/style";
 import { getClickedReport, showClusterFeatures } from "./cluster";
+import { getSketchAttributes } from "./sketchObjects";
 
 export const REPORTS_LAYER_TYPE = "reports";
 
@@ -57,6 +58,11 @@ export const getReportSketch = (features: Feature[], map: Map, edit: boolean = f
                 geometry: getFeatureGeometryWKT(feature),
             };
 
+            const objectAttributes = getSketchAttributes(feature);
+            if (objectAttributes) {
+                sketch.attributes = { ...objectAttributes };
+            }
+
             if (featureStyle) {
                 const featureImage = ("getImage" in featureStyle && (featureStyle?.getImage() as ImageStyle & { getSrc: () => string })) || null;
                 const markerStyle = markersStyles.find((m) => m.imgSrc === featureImage?.getSrc());
@@ -70,13 +76,16 @@ export const getReportSketch = (features: Feature[], map: Map, edit: boolean = f
 
                 if (featureText) {
                     sketch.attributes = {
+                        ...objectAttributes,
                         nom: featureText?.getText() ?? "",
                     };
                 }
 
                 if (markerStyle) {
+                    // An object attribute named "nature" is kept: the marker is then the default one when the sketch is read back
                     sketch.attributes = {
                         nature: markerStyle.name,
+                        ...objectAttributes,
                     };
                 }
             }

@@ -2,6 +2,7 @@ import { CommunityTheme } from "@/constants/communities/types";
 import { CommunityReport, FilterState, PostThemeReport, ReportTheme, SortType } from "@/constants/reports/types";
 import { getThemeAttributes } from "@/constants/utils";
 import { Feature } from "ol";
+import { Coordinate } from "ol/coordinate";
 import { create } from "zustand";
 interface ReportStore {
     reports: CommunityReport[];
@@ -38,6 +39,9 @@ interface ReportStore {
     toggleSortByDateCreation: (order?: "ASC" | "DESC") => void;
     drawerOpened: boolean;
     setDrawerOpened: (drawerOpened: boolean) => void;
+    // Position of a report asked from the map context menu, waiting for confirmation (too far from the selected objects)
+    pendingReportPosition: { coordinate: Coordinate; distance: number } | null;
+    setPendingReportPosition: (position: { coordinate: Coordinate; distance: number } | null) => void;
     responseDrawerOpened: boolean;
     setResponseDrawerOpened: (responseDrawerOpened: boolean) => void;
     hideToolsDiv?: boolean;
@@ -128,6 +132,8 @@ export const useReportStore = create<ReportStore>((set, get) => ({
     },
     drawerOpened: false,
     setDrawerOpened: (drawerOpened: boolean) => set({ drawerOpened }),
+    pendingReportPosition: null,
+    setPendingReportPosition: (position) => set({ pendingReportPosition: position }),
     responseDrawerOpened: false,
     setResponseDrawerOpened: (responseDrawerOpened: boolean) => set({ responseDrawerOpened }),
     hideToolsDiv: false,

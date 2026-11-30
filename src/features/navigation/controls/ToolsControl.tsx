@@ -18,6 +18,7 @@ import useGetOverviewMapLayer from "@/hooks/navigation/layers/useGetOverviewMapL
 import NamedPositionSearchEngineControl from "@/features/navigation/controls/GuichetSearchEngineControl";
 import AbstractAdvancedSearch from "geopf-extensions-openlayers/src/packages/Controls/SearchEngine/AbstractAdvancedSearch";
 import useCustomControlsList from "@/hooks/navigation/controls/useCustomControlsList";
+import useCreateReportAtCoordinate from "@/hooks/reports/useCreateReportAtCoordinate";
 import { ContextMenuItem, findVertexAtCoordinate } from "./contextMenuUtils";
 
 const useToolsControl = (): Control[] => {
@@ -73,24 +74,24 @@ const useToolsControl = (): Control[] => {
 
     const controlsList = useCustomControlsList(tCustomControls);
     const copyControl = useMemo(() => controlsList.find((control) => control.interaction === InteractionType.COPY_OBJECT), [controlsList]);
+    const reportControl = useMemo(() => controlsList.find((control) => control.interaction === InteractionType.CREATE_REPORT), [controlsList]);
+    const { canCreateReport, requestReportAt } = useCreateReportAtCoordinate();
     const editableFeatures = useMemo(
         () => (selectedObjects.length > 0 ? selectedObjects : clickedMapFeature ? [clickedMapFeature] : []),
         [clickedMapFeature, selectedObjects]
     );
 
     const contextMenuItemsOptions = useMemo(() => {
-        // Don't show if control is disabled in community functionalities or not found
         const items: ContextMenuItem[] = [];
-
-        if (!copyControl || copyControl.disabled) return items;
 
         const isPasteMode = clickedControl?.interaction === InteractionType.COPY_OBJECT;
 
+        // Don't show if control is disabled in community functionalities or not found
         // In copy mode: only show if there is a feature selected
         // In paste mode: always show
-        const canCopyOrPaste = isPasteMode || clickedMapFeature || selectedObjects.length > 0;
+        const canCopyOrPaste = !!copyControl && !copyControl.disabled && (isPasteMode || clickedMapFeature || selectedObjects.length > 0);
 
-        if (canCopyOrPaste) {
+        if (copyControl && canCopyOrPaste) {
             items.push({
                 text: isPasteMode ? tCustomControls("paste_object") : copyControl.title,
                 callback: (payload: { coordinate?: number[] }) => {
@@ -110,8 +111,30 @@ const useToolsControl = (): Control[] => {
             });
         }
 
+        // Same as the "create report" control, at the clicked position and with the selected objects as sketch
+        if (reportControl && !reportControl.disabled && canCreateReport) {
+            items.push({
+                text: reportControl.title,
+                callback: (payload: { coordinate?: number[] }) => {
+                    if (!payload?.coordinate) return;
+                    requestReportAt(payload.coordinate);
+                },
+            });
+        }
+
         return items;
-    }, [copyControl, clickedControl, clickedMapFeature, selectedObjects, map, setClickedControl, tCustomControls]);
+    }, [
+        copyControl,
+        reportControl,
+        canCreateReport,
+        requestReportAt,
+        clickedControl,
+        clickedMapFeature,
+        selectedObjects,
+        map,
+        setClickedControl,
+        tCustomControls,
+    ]);
 
     const contextMenu = useMemo(
         () =>

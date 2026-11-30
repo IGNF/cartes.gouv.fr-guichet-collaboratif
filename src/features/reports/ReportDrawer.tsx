@@ -9,6 +9,7 @@ import { CommunityReport, ParamsReport, toolNames } from "@/constants/reports/ty
 import DrawerComponent from "@/components/DrawerComponent";
 import ShowReport from "./ShowReport";
 import CreateReport from "./CreateReport";
+import ConfirmFarReportModal from "./ConfirmFarReportModal";
 import TableReportDrawer from "./table/TableReportDrawer";
 import EditReport from "./EditReport";
 import Button from "@codegouvfr/react-dsfr/Button";
@@ -262,6 +263,7 @@ const ReportDrawer = () => {
                 </>
             </DrawerComponent>
             <MapListnerHandlers handleCloseDrawer={handleCloseDrawer} />
+            <ConfirmFarReportModal />
         </>
     );
 };
