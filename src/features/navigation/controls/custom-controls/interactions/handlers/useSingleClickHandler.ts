@@ -140,6 +140,8 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
             }
 
             const features: { feature: Feature; zIndex: number }[] = [];
+            const clusterReportFeatures: { feature: Feature; zIndex: number }[] = [];
+            let clusterHandled = false;
             const activeInteraction = map
                 ?.getInteractions()
                 .getArray()
@@ -166,6 +168,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                 if (clickedFeature.get(FEATURE_TYPE_GEOSERVICE_PROPERTY)?.layer !== mapWorkingLayer && mapWorkingLayer !== REPORTS_LAYER_TYPE) return;
 
                 if (mapWorkingLayer === REPORTS_LAYER_TYPE && clickedFeature.get("features")) {
+                    if (clickedFeature.get("features").length > 1) clusterHandled = true;
                     const featureStyle = clickedFeature.getStyle();
 
                     const isPopOut = Array.isArray(featureStyle) && featureStyle.length > 1;
@@ -176,7 +179,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                             map,
                             pixel: evt.pixel,
                             clusterSource: reportClusterSource,
-                            features,
+                            features: clusterReportFeatures,
                             handleCloseDrawer,
                         });
                         return;
@@ -191,7 +194,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                         map,
                         pixel: evt.pixel,
                         clusterSource: reportClusterSource,
-                        features,
+                        features: clusterReportFeatures,
                         handleCloseDrawer,
                     });
                 } else {
@@ -204,7 +207,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                 }
             });
 
-            const topFeature = features[0];
+            const topFeature = clusterReportFeatures[0] ?? (clusterHandled ? undefined : features[0]);
             if (topFeature) {
                 if (mapWorkingLayer === REPORTS_LAYER_TYPE) {
                     // A click on the open report or its sketch must not reload it over the current edits

@@ -185,11 +185,15 @@ export interface SketchObject {
         diam: number;
         frontcolor: string;
     };
-    attributes?: {
-        nom?: string | string[];
-        nature?: string;
-    };
+    attributes?: SketchObjectAttributes;
 }
+
+// "nom" (text label) and "nature" (marker name) are derived from the style of hand-drawn sketches
+export type SketchObjectAttributes = {
+    nom?: string | string[];
+    nature?: string;
+    [key: string]: string | string[] | undefined;
+};
 
 export enum toolNames {
     point = "drawing-tool-point",

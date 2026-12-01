@@ -46,6 +46,7 @@ import { CatalogControlEnTranslations } from "@/features/navigation/controls/loc
 import { useGetMapControlsEnTranslations } from "@/features/navigation/controls/locale/useGetMapControls.locale";
 import { useReportToolsEnTranslations } from "@/hooks/reports/locale/useReportTools.locale";
 import { useDeleteReportEnTranslations } from "@/hooks/reports/locale/useDeleteReport.locale";
+import { ConfirmFarReportModalEnTranslations } from "@/features/reports/locale/ConfirmFarReportModal.locale";
 import { FeatureTypeLayerLegendsEnTranslations } from "@/features/navigation/layers/legends/locale/FeatureTypeLayerLegends.locale";
 import { ShowFeatureTypeFormEnTranslations } from "@/features/working-layer/forms/locale/ShowFeatureTypeForm.locale";
 import { EditFeatureTypeFormEnTranslations } from "@/features/working-layer/forms/locale/EditFeatureTypeForm.locale";
@@ -123,6 +124,7 @@ export const translations: Translations<"en"> = {
     useGetMapControls: useGetMapControlsEnTranslations,
     useReportTools: useReportToolsEnTranslations,
     useDeleteReport: useDeleteReportEnTranslations,
+    ConfirmFarReportModal: ConfirmFarReportModalEnTranslations,
     FeatureTypeLayerLegends: FeatureTypeLayerLegendsEnTranslations,
     ShowFeatureTypeForm: ShowFeatureTypeFormEnTranslations,
     EditFeatureTypeForm: EditFeatureTypeFormEnTranslations,

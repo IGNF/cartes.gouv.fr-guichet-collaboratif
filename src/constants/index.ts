@@ -39,3 +39,6 @@ export enum TRAFFIC_FLOW_DIRECTION {
 export const TRAFFIC_FLOW_DIRECTION_NAME = "sens_de_circulation";
 
 export const DEFAULT_ALERT_TIMEOUT = 3000;
+
+export const SKETCH_ATTRIBUTES_PROPERTY = "sketchAttributes";
+export const REPORT_OBJECT_MAX_DISTANCE = 100;
