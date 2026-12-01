@@ -77,6 +77,13 @@ export const resetContributionToMap = (map: Map, contr: Contribution) => {
     }
 };
 
+/** Identifier of the feature on the backend (value of the `idName` column of its geoservice), undefined when unknown */
+export const getFeatureBackendId = (feature: Feature): unknown => {
+    const geoservice = feature.get(FEATURE_TYPE_GEOSERVICE_PROPERTY) as CommunityGeoservice | undefined;
+    const data = feature.get(FEATURE_TYPE_DATA_PROPERTY) as Record<string, unknown> | undefined;
+    return geoservice?.idName && data ? data[geoservice.idName] : undefined;
+};
+
 /** Working layer feature behind a geometry editing proxy (or the feature itself when it is not a proxy) */
 export const getEditedFeature = (feature: Feature): Feature => (feature.get(EDITING_ORIGINAL_FEATURE_PROPERTY) as Feature | undefined) ?? feature;
 

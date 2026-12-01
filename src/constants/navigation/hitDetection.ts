@@ -131,6 +131,25 @@ export const getClosestSourceFeature = (
     return closest;
 };
 
+// Every feature of the layer source whose geometry lies within `tolerance` pixels of `coordinate` (overlapping features included)
+export const getSourceFeaturesAtCoordinate = (
+    map: Map | null | undefined,
+    layer: Layer | null | undefined,
+    coordinate: Coordinate,
+    tolerance: number = POINTER_HIT_DETECTION_TOLERENCE
+): Feature[] => {
+    const resolution = map?.getView().getResolution();
+    const source = layer?.getSource();
+    if (!map || !layer?.isVisible(map.getView()) || !(source instanceof VectorSource) || !resolution) return [];
+
+    const features: Feature[] = [];
+    const extent = buffer(createOrUpdateFromCoordinate(coordinate), resolution * tolerance);
+    source.forEachFeatureInExtent(extent, (feature) => {
+        if (getGeometryPixelDistance(feature, coordinate, resolution) <= tolerance) features.push(feature);
+    });
+    return features;
+};
+
 // Returns the segment of the line `coordinates` nearest to `coordinate`: its index and the closest point on it
 export const getClosestSegment = (coordinates: Coordinate[], coordinate: Coordinate): { index: number; point: Coordinate } => {
     let nearest = { index: 0, point: coordinates[0] };

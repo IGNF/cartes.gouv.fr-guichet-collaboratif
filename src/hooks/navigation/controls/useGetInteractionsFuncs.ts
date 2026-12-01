@@ -31,7 +31,7 @@ import { useCommunityStore, useContributionStore, useMapStore, useModalStore } f
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CommunityLayerRoleType, CustomControlItem, GeoserviceFeatureTypeProp, InteractionType, StatusMessage } from "@/constants/communities/types";
 import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
-import { getClosestSegment, getClosestSourceFeature, getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
+import { getClosestSegment, getClosestSourceFeature, getNearestFeatureAtPixel, getSourceFeaturesAtCoordinate } from "@/constants/navigation/hitDetection";
 import { LineString, SimpleGeometry } from "ol/geom";
 import { FeatureTypeMode } from "@/constants/contributions/types";
 import { useTranslation } from "@/i18n";
@@ -47,7 +47,7 @@ let lastPointedFeat: Feature | null = null;
 let clipboardFeature: Feature | null = null;
 
 const useGetInteractionsFuncs = (props: InteractionsProps) => {
-    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature } = useMapStore();
+    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature, setClickableFeatures } = useMapStore();
     const { selectedObjects, getCreateContributions, saveContribution, setIsModifying, setSelectedObjects, setFeatureTypeMode } = useContributionStore();
     const { searchModal, exportMapModal, confirmMultipleDeselectionModal, mergeFeatureAttributesModal } = useModalStore();
     const { communityLayers, addAlertMessage, removeAlertMessage } = useCommunityStore();
@@ -251,12 +251,21 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             const features = e.selected;
             const feat = features[0];
             if (!feat) return;
+
+            // Several features under the pointer: let the user choose the one to delete (see ClickableFeaturesModal)
+            const clickedCoordinate = e.mapBrowserEvent ? map?.getEventCoordinate(e.mapBrowserEvent.originalEvent as MouseEvent) : undefined;
+            const overlappingFeatures = clickedCoordinate ? getSourceFeaturesAtCoordinate(map, clickableLayer, clickedCoordinate) : [];
+            if (overlappingFeatures.length > 1) {
+                setClickableFeatures(overlappingFeatures.includes(feat) ? overlappingFeatures : [feat, ...overlappingFeatures]);
+                return;
+            }
+
             if (currentMapWorkingSource && authoriseContribution(feat, ContributionType.DELETE, initialFeat)) {
                 saveContribution(feat, ContributionType.DELETE, initialFeat, mapWorkingLayer);
                 currentMapWorkingSource.removeFeature(feat);
             }
         },
-        [authoriseContribution, currentMapWorkingSource, selectInteraction, mapWorkingLayer, saveContribution]
+        [authoriseContribution, clickableLayer, currentMapWorkingSource, map, selectInteraction, mapWorkingLayer, saveContribution, setClickableFeatures]
     );
 
     const handleModifyInteraction = useCallback(
