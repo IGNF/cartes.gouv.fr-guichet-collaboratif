@@ -83,11 +83,10 @@ export const getWebGLValidProperties = (featureTypeData: ObjectProps) => {
     return validProperties;
 };
 
-export const getLonLatFromGeometry = (geometryValue: string): { type: string; lonLat: LonLatNumber } => {
+export const getLonLatFromGeometry = (geometryValue: string): { type: string; lonLat: LonLatNumber } | null => {
     const geometry = parseWKTGeometry(geometryValue);
     if (!geometry || geometry.coordinates.length === 0) {
-        console.error(`[arrayToGeoJSON] Unknown geometry type in: ${geometryValue}`);
-        return { type: "Point", lonLat: [0, 0] };
+        return null;
     }
 
     return { type: geometry.type, lonLat: geometry.coordinates };
@@ -109,7 +108,9 @@ export const arrayToGeoJSON = (arr: ArrayGeoJSONProps[], geoservice: CommunityGe
             return;
         }
 
-        const { type, lonLat } = getLonLatFromGeometry(geometryValue);
+        const geometry = getLonLatFromGeometry(geometryValue);
+        if (!geometry) return;
+        const { type, lonLat } = geometry;
 
         const featureTypeData: ObjectProps = { ...el, id: el[`${geoservice.idName}`] };
 
