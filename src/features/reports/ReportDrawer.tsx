@@ -10,6 +10,7 @@ import { CommunityReport, ParamsReport, toolNames } from "@/constants/reports/ty
 import DrawerComponent from "@/components/DrawerComponent";
 import ShowReport from "./ShowReport";
 import CreateReport from "./CreateReport";
+import ConfirmFarReportModal from "./ConfirmFarReportModal";
 import TableReportDrawer from "./table/TableReportDrawer";
 import EditReport from "./EditReport";
 import ConfirmDiscardSketchModal from "./forms/ConfirmDiscardSketchModal";
@@ -263,6 +264,7 @@ const ReportDrawer = () => {
                 </>
             </DrawerComponent>
             <MapListnerHandlers handleCloseDrawer={requestCloseDrawer} />
+            <ConfirmFarReportModal />
             <ConfirmDiscardSketchModal />
         </>
     );
