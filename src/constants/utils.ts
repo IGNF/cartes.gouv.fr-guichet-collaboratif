@@ -752,3 +752,5 @@ export const escapeCsvValue = (value: unknown): string => {
 
     return str;
 };
+
+export const toNumber = (value: number | string | null | undefined): number => (typeof value === "string" ? parseFloat(value) : (value as number));
