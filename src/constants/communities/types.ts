@@ -303,7 +303,7 @@ export type CustomControlItem = {
     enabled: boolean;
 };
 
-export type LonLatNumber = number | number[] | number[][] | number[][][];
+export type LonLatNumber = number | number[] | number[][] | number[][][] | number[][][][];
 export type ObjectProps = { [key: string]: string | number | boolean | object | null | undefined };
 
 export enum OperatorType {

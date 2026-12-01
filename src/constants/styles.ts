@@ -1,6 +1,6 @@
 import { Circle as CircleStyle, Fill, Icon, RegularShape, Stroke, Style, Text } from "ol/style";
 import { reportImgStatus } from "./utils";
-import { Circle, Geometry, LineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
+import { Circle, Geometry, LineString, MultiLineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
 import { Coordinate } from "ol/coordinate";
 import {
     CLUSTER_CIRCLE_COLOR,
@@ -844,6 +844,8 @@ export const getDirectionStyles = (feature: FeatureLike, directionField: Directi
 
     if (geomType === "LineString") {
         lines = [(geometry as LineString).getCoordinates()];
+    } else if (geomType === "MultiLineString") {
+        lines = (geometry as MultiLineString).getCoordinates();
     } else {
         return [];
     }

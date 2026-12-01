@@ -15,6 +15,7 @@ import { Interaction } from "ol/interaction";
 import VectorSource from "ol/source/Vector";
 import { CoordinateType, GeometryFeatueParams } from "@/constants/reports/types";
 import { Coordinate } from "ol/coordinate";
+import { Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Polygon } from "ol/geom";
 
 export const addFeatureProperties = (feat: Feature, geoservice: CommunityGeoservice | undefined, contributions: Contribution[]) => {
     const featureTypeData: ObjectProps = {};
@@ -124,6 +125,24 @@ export const setFeatNewCoords = (feat: Feature, initialFeature?: Feature) => {
 
     const coordinates = addMissingZ(geometry.getCoordinates() as NestedCoordinates);
     if (hasMissingZ) geometry.setCoordinates(coordinates as CoordinateType);
+};
+
+// Tells whether the geometry is made of several parts (a multi geometry holding a single part is not)
+export const isMultiPartGeometry = (geometry: Geometry | null | undefined): boolean =>
+    (geometry instanceof MultiPolygon || geometry instanceof MultiLineString || geometry instanceof MultiPoint) && geometry.getCoordinates().length > 1;
+
+// Vertices of a line: a LineString, or a MultiLineString made of a single part
+export const getSingleLineCoordinates = (geometry: Geometry | null | undefined): Coordinate[] | null => {
+    if (geometry instanceof LineString) return geometry.getCoordinates();
+    if (geometry instanceof MultiLineString && !isMultiPartGeometry(geometry)) return geometry.getCoordinates()[0] ?? null;
+    return null;
+};
+
+// Same for rings
+export const getSinglePolygonCoordinates = (geometry: Geometry | null | undefined): Coordinate[][] | null => {
+    if (geometry instanceof Polygon) return geometry.getCoordinates();
+    if (geometry instanceof MultiPolygon && !isMultiPartGeometry(geometry)) return geometry.getCoordinates()[0] ?? null;
+    return null;
 };
 
 export const isPointOnSegment = (A: Coordinate, B: Coordinate, P: Coordinate) => {

@@ -2,6 +2,7 @@ import { ComponentKey } from "@/i18n/types";
 import { TranslationFunction } from "i18nifty/typeUtils/TranslationFunction";
 import { ArrayGeoJSONProps, CommunityGeoservice, GeoJSONProps, LonLatNumber, ObjectProps } from "../types";
 import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY } from "@/constants";
+import { parseWKTGeometry } from "@/constants/wkt";
 import { Map } from "ol";
 import VectorSource from "ol/source/Vector";
 import { Pixel } from "ol/pixel";
@@ -82,79 +83,14 @@ export const getWebGLValidProperties = (featureTypeData: ObjectProps) => {
     return validProperties;
 };
 
-export const getLonLatFromGeometry = (geometryValue: string) => {
-    let type = "Point";
-    let lonLat: LonLatNumber = [0, 0];
-
-    if (geometryValue.includes("MULTIPOLYGON")) {
-        type = "MultiPolygon";
-        lonLat = geometryValue
-            .replace(/MULTIPOLYGON|\(|\)/g, "")
-            .split(",")
-            .map((s1: string) =>
-                s1
-                    .trim()
-                    .split(" ")
-                    .map((w) => Number(w))
-            );
-        lonLat = [[lonLat as unknown as number[]]];
-    } else if (geometryValue.includes("POLYGON")) {
-        type = "Polygon";
-        lonLat = geometryValue
-            .replace(/POLYGON|\(|\)/g, "")
-            .split(",")
-            .map((s1: string) =>
-                s1
-                    .trim()
-                    .split(" ")
-                    .map((w) => Number(w))
-            );
-        lonLat = [lonLat as unknown as number[]];
-    } else if (geometryValue.includes("MULTILINESTRING") || geometryValue.includes("MULTILINE")) {
-        type = "MultiLineString";
-        lonLat = geometryValue
-            .replace(/MULTILINESTRING|MULTILINE|\(|\)/g, "")
-            .split(",")
-            .map((s1: string) =>
-                s1
-                    .trim()
-                    .split(" ")
-                    .map((w) => Number(w))
-            );
-    } else if (geometryValue.includes("LINESTRING")) {
-        type = "LineString";
-        lonLat = geometryValue
-            .replace(/LINESTRING|\(|\)/g, "")
-            .split(",")
-            .map((s1: string) =>
-                s1
-                    .trim()
-                    .split(" ")
-                    .map((w) => Number(w))
-            );
-    } else if (geometryValue.includes("MULTIPOINT")) {
-        type = "MultiPoint";
-        lonLat = geometryValue
-            .replace(/MULTIPOINT|\(|\)/g, "")
-            .split(",")
-            .map((s1: string) =>
-                s1
-                    .trim()
-                    .split(" ")
-                    .map((w) => Number(w))
-            );
-    } else if (geometryValue.includes("POINT")) {
-        type = "Point";
-        lonLat = geometryValue
-            .replace(/POINT|\(|\)/g, "")
-            .trim()
-            .split(" ")
-            .map((w) => Number(w));
-    } else {
+export const getLonLatFromGeometry = (geometryValue: string): { type: string; lonLat: LonLatNumber } => {
+    const geometry = parseWKTGeometry(geometryValue);
+    if (!geometry || geometry.coordinates.length === 0) {
         console.error(`[arrayToGeoJSON] Unknown geometry type in: ${geometryValue}`);
+        return { type: "Point", lonLat: [0, 0] };
     }
 
-    return { type, lonLat };
+    return { type: geometry.type, lonLat: geometry.coordinates };
 };
 
 export const arrayToGeoJSON = (arr: ArrayGeoJSONProps[], geoservice: CommunityGeoservice) => {
