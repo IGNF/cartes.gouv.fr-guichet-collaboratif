@@ -3,6 +3,7 @@ import { Feature, MapBrowserEvent, Map, Overlay } from "ol";
 import VectorSource from "ol/source/Vector";
 import { HIT_DETECTION_TOLERENCE, FEATURE_TYPE_HOVER_PROPERTY, FEATURE_TYPE_DATA_PROPERTY } from "@/constants";
 import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
+import { getClusterNodeAtPixel } from "@/constants/reports/utils/cluster";
 import { CommunityGeoservice, InteractionType } from "@/constants/communities/types";
 import { getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
 import { useMapStore } from "@/store";
@@ -80,7 +81,9 @@ export const usePointerMoveHandler = (props: UsePointerMoveHandlerProps) => {
                         const layerName: string = layer?.get("name") ?? "";
                         const fCluster = f.get("features");
                         if (fCluster?.length > 1) {
-                            return false;
+                            // Spidered cluster : its nodes are hovered like single reports
+                            const node = map && getClusterNodeAtPixel(f as Feature, evt.pixel, map);
+                            if (node) result = { feature: node, layerName };
                         } else {
                             const inner = fCluster?.find((fc: Feature) => fc.get("reportData") || fc.get("new"));
                             if (inner) result = { feature: inner as Feature, layerName };

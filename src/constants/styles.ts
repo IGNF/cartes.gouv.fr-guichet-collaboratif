@@ -1,11 +1,9 @@
 import { Circle as CircleStyle, Fill, Icon, RegularShape, Stroke, Style, Text } from "ol/style";
-import { reportImgStatus } from "./utils";
-import { Circle, Geometry, LineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
+import { Circle, LineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
 import { Coordinate } from "ol/coordinate";
 import {
     CLUSTER_CIRCLE_COLOR,
-    CLUSTER_REPORT_CIRCLE_COLOR,
-    CLUSTER_REPORT_CIRCLE_STROKE_COLOR,
+    REPORT_PIN_COLORS,
     SELECTION_CIRCLE_COLOR,
     WHITE_COLOR,
     HIGHLIGHT_COLOR,
@@ -38,29 +36,18 @@ import { symbolComparator } from "./mongo_parser";
 import { DEFAULT_STYLE_NAME, FEATURE_TYPE_EDITING_PROPERTY, FEATURE_TYPE_SELECTED_PROPERTY } from ".";
 import { isDateFormat } from "./communities/utils";
 
-export const clusterReportCircleStyle = (coord: Coordinate) =>
+const getReportPinColor = (status: string | undefined) => REPORT_PIN_COLORS[status?.replace(/\d+$/, "") ?? ""] ?? REPORT_PIN_COLORS.submit;
+
+export const clusterReportCircleStyle = (coord: Coordinate, status?: string, selected = false) =>
     new Style({
         geometry: new Point(coord),
         image: new CircleStyle({
-            radius: 8,
-            fill: new Fill({ color: CLUSTER_REPORT_CIRCLE_COLOR }),
-            stroke: new Stroke({ color: CLUSTER_REPORT_CIRCLE_STROKE_COLOR, width: 1 }),
+            radius: selected ? 11 : 8,
+            fill: new Fill({ color: getReportPinColor(status) }),
+            stroke: new Stroke({ color: selected ? HIGHLIGHT_COLOR : WHITE_COLOR, width: selected ? 3 : 2 }),
         }),
-        zIndex: 5,
+        zIndex: selected ? 6 : 5,
     });
-
-export const clusterReportPinStyle = (geometry: Geometry | undefined = undefined) => {
-    const reportStatus = geometry?.get("reportData")?.status;
-    return new Style({
-        geometry,
-        image: new Icon({
-            src: reportStatus ? reportImgStatus[reportStatus].img : reportImgStatus.submit.img,
-            scale: 1,
-            anchor: [0.5, 1],
-        }),
-        zIndex: 3,
-    });
-};
 
 export const clusterCircleStyle = (size: number = 0) =>
     new CircleStyle({
@@ -83,12 +70,12 @@ export const clusterTextStyle = (text: string = "") =>
         }),
     });
 
-export const strokeStyleCommon = (start: Coordinate, end: number[]) =>
+export const strokeStyleCommon = (start: Coordinate, end: number[], selected = false) =>
     new Style({
         geometry: new LineString([start, end]),
         stroke: new Stroke({
-            color: WHITE_COLOR,
-            width: 1,
+            color: selected ? HIGHLIGHT_COLOR : WHITE_COLOR,
+            width: selected ? 3 : 1,
         }),
         zIndex: 1,
     });
