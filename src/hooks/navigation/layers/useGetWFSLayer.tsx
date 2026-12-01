@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useCommunityStore } from "@/store/useCommunityStore";
 import VectorSource, { VectorSourceEvent } from "ol/source/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
@@ -17,11 +17,15 @@ import { arrayToGeoJSON, getGeoJSONProps } from "@/constants/communities/utils";
 import { getDirectionStyles, getWebGLStyle } from "@/constants/styles";
 import { FEATURE_TYPE_SELECTED_PROPERTY, LAYER_FEATURE_TYPE, SOURCE_PENDING_SWAP_PROPERTY, TILE_MAX_FEATURES } from "@/constants";
 import { getSourceRevision } from "@/constants/utils";
+import { ContributionType } from "@/constants/contributions/types";
+import { getFeatureBackendId } from "@/constants/contributions/utils";
 import VectorLayer from "ol/layer/Vector";
 import { Stroke, Style } from "ol/style";
 import Text from "ol/style/Text";
 import { LayerGroupSource } from "@/classes/LayerGroupSource";
 import { ObjectEvent } from "ol/Object";
+import { EventsKey } from "ol/events";
+import { unByKey } from "ol/Observable";
 import { getAxiosApi } from "@/api";
 
 type WFSData = GeoJSONProps | ArrayGeoJSONProps[];
@@ -64,7 +68,16 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
                 featureProjection: mapProjCode,
             });
 
-            wfsSource.addFeatures(features);
+            // The server still holds the features deleted locally until the contributions are saved: do not bring them back
+            const deletedIds = new Set<unknown>(
+                useContributionStore
+                    .getState()
+                    .contributions.filter((contr) => contr.type === ContributionType.DELETE && contr.layer === geoservice.layer)
+                    .map((contr) => getFeatureBackendId(contr.feature))
+                    .filter((id) => id !== undefined && id !== null)
+            );
+
+            wfsSource.addFeatures(deletedIds.size ? features.filter((feature) => !deletedIds.has(getFeatureBackendId(feature))) : features);
         },
         [geoProjCode, mapProjCode, geoservice]
     );
@@ -205,31 +218,55 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
         }
     }, []);
 
+    // Label clone of each feature of the source, with the listeners keeping both in sync
+    const labelClonesRef = useRef(new Map<Feature, { clone: Feature; listeners: EventsKey[] }>());
+
     const addFeaturesToLabels = useCallback(
         (e: VectorSourceEvent) => {
             const feature = e.feature;
             if (!feature) return;
             const fCloned = feature.clone();
-            feature.on("propertychange", (e) => changeFeatureProperty(e, feature, fCloned));
-            fCloned.on("propertychange", (e) => changeFeatureProperty(e, fCloned, feature));
+            const listeners = [
+                feature.on("propertychange", (e) => changeFeatureProperty(e, feature, fCloned)),
+                fCloned.on("propertychange", (e) => changeFeatureProperty(e, fCloned, feature)),
+            ];
+            labelClonesRef.current.set(feature, { clone: fCloned, listeners });
             wfsSourceLabels.addFeature(fCloned);
         },
         [wfsSourceLabels, changeFeatureProperty]
     );
 
+    // A feature removed from the source (deleted, cancelled contribution...) must not leave its label / direction arrows on the map
+    const removeFeatureFromLabels = useCallback(
+        (e: VectorSourceEvent) => {
+            const labelClone = e.feature && labelClonesRef.current.get(e.feature);
+            if (!e.feature || !labelClone) return;
+            unByKey(labelClone.listeners);
+            labelClonesRef.current.delete(e.feature);
+            if (wfsSourceLabels.hasFeature(labelClone.clone)) wfsSourceLabels.removeFeature(labelClone.clone);
+        },
+        [wfsSourceLabels]
+    );
+
     // The source is cleared when its features are swapped (after a transaction): drop the label clones, they are re-created
-    const onSourceClear = useCallback(() => wfsSourceLabels.clear(), [wfsSourceLabels]);
+    const onSourceClear = useCallback(() => {
+        labelClonesRef.current.forEach(({ listeners }) => unByKey(listeners));
+        labelClonesRef.current.clear();
+        wfsSourceLabels.clear();
+    }, [wfsSourceLabels]);
 
     useEffect(() => {
         wfsSource.on("addfeature", addFeaturesToLabels);
+        wfsSource.on("removefeature", removeFeatureFromLabels);
         wfsSource.on("clear", onSourceClear);
 
         return () => {
             wfsSource.un("addfeature", addFeaturesToLabels);
+            wfsSource.un("removefeature", removeFeatureFromLabels);
             wfsSource.un("clear", onSourceClear);
-            wfsSourceLabels.clear();
+            onSourceClear();
         };
-    }, [wfsSource, addFeaturesToLabels, onSourceClear, wfsSourceLabels]);
+    }, [wfsSource, addFeaturesToLabels, removeFeatureFromLabels, onSourceClear, wfsSourceLabels]);
 
     useEffect(() => {
         if (!geoservice.featureType) return;

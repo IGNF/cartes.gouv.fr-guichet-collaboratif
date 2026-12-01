@@ -7,6 +7,9 @@ import { Feature } from "ol";
 import { useTranslation } from "@/i18n";
 import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY, FEATURE_TYPE_SELECTED_PROPERTY } from "@/constants";
 import { InteractionType } from "@/constants/communities/types";
+import { ContributionType } from "@/constants/contributions/types";
+import { useContributionAuthorisation } from "@/hooks/working-layer/useContributionAuthorisation";
+import VectorSource from "ol/source/Vector";
 
 const modal = createModal({
     id: "clickable-features-modal",
@@ -14,8 +17,9 @@ const modal = createModal({
 });
 
 const ClickableFeaturesModal = () => {
-    const { clickableFeatures, clickedMapFeature, clickedControl, mapWorkingLayer, setClickedMapFeature, setClickableFeatures } = useMapStore();
-    const { selectedObjects, setSelectedObjects } = useContributionStore();
+    const { map, clickableFeatures, clickedMapFeature, clickedControl, mapWorkingLayer, setClickedMapFeature, setClickableFeatures } = useMapStore();
+    const { selectedObjects, setSelectedObjects, saveContribution } = useContributionStore();
+    const authoriseContribution = useContributionAuthorisation();
     const isOpen = useIsModalOpen(modal, {
         onConceal: () => {
             setClickableFeatures([]);
@@ -41,6 +45,19 @@ const ClickableFeaturesModal = () => {
 
     const handleSelectedFeature = useCallback(
         (f: Feature) => {
+            // Delete tool: the chosen feature is deleted, as a single feature under the pointer would be
+            if (clickedControl?.interaction === InteractionType.REMOVE) {
+                const source = map
+                    ?.getAllLayers()
+                    .find((layer) => layer.get("name") === mapWorkingLayer)
+                    ?.getSource();
+                if (source instanceof VectorSource && authoriseContribution(f, ContributionType.DELETE)) {
+                    saveContribution(f, ContributionType.DELETE, null, mapWorkingLayer);
+                    source.removeFeature(f);
+                }
+                setClickableFeatures([]);
+                return;
+            }
             if (clickedControl?.interaction !== InteractionType.SELECT) {
                 setClickedMapFeature(f);
                 return;
@@ -58,7 +75,18 @@ const ClickableFeaturesModal = () => {
                 setSelectedObjects([...selectedObjects, f]);
             }
         },
-        [selectedObjects, clickedControl?.interaction, geoserviceData?.idName, setSelectedObjects, setClickedMapFeature]
+        [
+            map,
+            mapWorkingLayer,
+            selectedObjects,
+            clickedControl?.interaction,
+            geoserviceData?.idName,
+            authoriseContribution,
+            saveContribution,
+            setClickableFeatures,
+            setSelectedObjects,
+            setClickedMapFeature,
+        ]
     );
 
     const getButtonPriority = useCallback(
