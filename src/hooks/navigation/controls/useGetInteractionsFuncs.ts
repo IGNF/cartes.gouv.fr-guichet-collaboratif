@@ -19,6 +19,8 @@ import {
     addFeatureProperties,
     addInteractionToMap,
     getEditedFeature,
+    getSingleLineCoordinates,
+    isMultiPartGeometry,
     removeInteractionFromMap,
     restoreFeature,
     setFeatNewCoords,
@@ -31,8 +33,8 @@ import { useCommunityStore, useContributionStore, useMapStore, useModalStore } f
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CommunityLayerRoleType, CustomControlItem, GeoserviceFeatureTypeProp, InteractionType, StatusMessage } from "@/constants/communities/types";
 import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
-import { getClosestSegment, getClosestSourceFeature, getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
-import { LineString, SimpleGeometry } from "ol/geom";
+import { getClosestSegment, getClosestSourceFeature, getNearestFeatureAtPixel, getSourceFeaturesAtCoordinate } from "@/constants/navigation/hitDetection";
+import { LineString, MultiLineString, SimpleGeometry } from "ol/geom";
 import { FeatureTypeMode } from "@/constants/contributions/types";
 import { useTranslation } from "@/i18n";
 import { useFeatureFormGuard } from "@/hooks/working-layer/useFeatureFormGuard";
@@ -47,7 +49,7 @@ let lastPointedFeat: Feature | null = null;
 let clipboardFeature: Feature | null = null;
 
 const useGetInteractionsFuncs = (props: InteractionsProps) => {
-    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature } = useMapStore();
+    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature, setClickableFeatures } = useMapStore();
     const { selectedObjects, getCreateContributions, saveContribution, setIsModifying, setSelectedObjects, setFeatureTypeMode } = useContributionStore();
     const { searchModal, exportMapModal, confirmMultipleDeselectionModal, mergeFeatureAttributesModal } = useModalStore();
     const { communityLayers, addAlertMessage, removeAlertMessage } = useCommunityStore();
@@ -251,12 +253,21 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             const features = e.selected;
             const feat = features[0];
             if (!feat) return;
+
+            // Several features under the pointer: let the user choose the one to delete (see ClickableFeaturesModal)
+            const clickedCoordinate = e.mapBrowserEvent ? map?.getEventCoordinate(e.mapBrowserEvent.originalEvent as MouseEvent) : undefined;
+            const overlappingFeatures = clickedCoordinate ? getSourceFeaturesAtCoordinate(map, clickableLayer, clickedCoordinate) : [];
+            if (overlappingFeatures.length > 1) {
+                setClickableFeatures(overlappingFeatures.includes(feat) ? overlappingFeatures : [feat, ...overlappingFeatures]);
+                return;
+            }
+
             if (currentMapWorkingSource && authoriseContribution(feat, ContributionType.DELETE, initialFeat)) {
                 saveContribution(feat, ContributionType.DELETE, initialFeat, mapWorkingLayer);
                 currentMapWorkingSource.removeFeature(feat);
             }
         },
-        [authoriseContribution, currentMapWorkingSource, selectInteraction, mapWorkingLayer, saveContribution]
+        [authoriseContribution, clickableLayer, currentMapWorkingSource, map, selectInteraction, mapWorkingLayer, saveContribution, setClickableFeatures]
     );
 
     const handleModifyInteraction = useCallback(
@@ -700,20 +711,28 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             const originalFeat = getClosestSourceFeature(map, clickableLayer, e.coordinate);
 
             if (originalFeat) {
-                const initialFeat = originalFeat.clone();
                 const originalFeatGeometry = originalFeat.getGeometry() as GeometryFeatueParams;
+
+                // Only a line made of a single part can be split
+                const originalFeatGeometryCoords = getSingleLineCoordinates(originalFeatGeometry);
+                if (!originalFeatGeometryCoords || originalFeatGeometryCoords.length < 2) {
+                    if (isMultiPartGeometry(originalFeatGeometry)) addAlertMessage(StatusMessage.warning, t("multi_part_not_supported"), 3000);
+                    return;
+                }
+
+                const initialFeat = originalFeat.clone();
                 const createdFeat = originalFeat.clone();
                 const createdFeatGeometry = createdFeat.getGeometry() as GeometryFeatueParams;
 
-                const originalFeatGeometryCoords = originalFeatGeometry?.getCoordinates() as Coordinate[];
-                if (!originalFeatGeometryCoords) return;
                 const { index: splitIntex, point: newCoords } = getClosestSegment(originalFeatGeometryCoords, e.coordinate);
 
                 const newCoordsOriginal = [...originalFeatGeometryCoords.slice(0, splitIntex + 1), newCoords];
                 const newCoordsCreated = [newCoords, ...originalFeatGeometryCoords.slice(splitIntex + 1)];
 
-                originalFeatGeometry?.setCoordinates(newCoordsOriginal);
-                createdFeatGeometry?.setCoordinates(newCoordsCreated);
+                // A single-part MultiLineString keeps its type
+                const isMultiLine = originalFeatGeometry instanceof MultiLineString;
+                originalFeatGeometry?.setCoordinates(isMultiLine ? [newCoordsOriginal] : newCoordsOriginal);
+                createdFeatGeometry?.setCoordinates(isMultiLine ? [newCoordsCreated] : newCoordsCreated);
 
                 const idName = currentCommunityLayer?.geoservice.idName;
                 if (idName) {
@@ -759,6 +778,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             refreshAutomaticFields,
             setClickedMapFeature,
             setClickedControl,
+            addAlertMessage,
+            t,
         ]
     );
 
@@ -1022,7 +1043,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
             const mergedGeometry = mergeFeatureGeometries(featToKeep, featToDelete, featureType);
             if (!mergedGeometry) {
-                addAlertMessage(StatusMessage.warning, t("merge_not_adjacent"), 3000);
+                const hasMultiPart = isMultiPartGeometry(featToKeep.getGeometry()) || isMultiPartGeometry(featToDelete.getGeometry());
+                addAlertMessage(StatusMessage.warning, t(hasMultiPart ? "multi_part_not_supported" : "merge_not_adjacent"), 3000);
                 mergeFeatureAttributesModal.close();
                 return;
             }

@@ -158,7 +158,8 @@ const SearchTable: React.FC<Props> = ({ geoservice }) => {
             setClickedMapFeature(sourceFeature);
             searchModal.close();
         } else {
-            addItemToSource(item);
+            // An object without a usable geometry cannot be put on the map
+            if (!addItemToSource(item).length) return;
             handleShowObject(item);
         }
     }
@@ -178,6 +179,7 @@ const SearchTable: React.FC<Props> = ({ geoservice }) => {
             setFeatureTypeMode(FeatureTypeMode.EDIT);
             searchModal.close();
         } else {
+            if (!addItemToSource(item).length) return;
             handleShowObject(item);
             handleModifyObject(item);
         }
@@ -201,7 +203,7 @@ const SearchTable: React.FC<Props> = ({ geoservice }) => {
         if (sourceFeature) {
             setSearchItemToDelete(sourceFeature);
         } else {
-            addItemToSource(item);
+            if (!addItemToSource(item).length) return;
             handleDeleteObject(item);
         }
     }

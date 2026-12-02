@@ -11,6 +11,7 @@ export const useGetInteractionsFuncsFrTranslations: Translations<"fr">["useGetIn
     shortest_path_not_supported: "Le plus court chemin est disponible uniquement pour les couches linéaires",
     shortest_path_not_ready: "Le plus court chemin n'est pas disponible pour cette couche",
     merge_not_adjacent: "Les objets sélectionnés ne sont pas en contact, la fusion est impossible",
+    multi_part_not_supported: "Cet outil n'est pas disponible pour les objets composés de plusieurs parties",
 };
 
 export const useGetInteractionsFuncsEnTranslations: Translations<"en">["useGetInteractionsFuncs"] = {
@@ -23,6 +24,7 @@ export const useGetInteractionsFuncsEnTranslations: Translations<"en">["useGetIn
     shortest_path_not_supported: "Shortest path is available only for linear layers",
     shortest_path_not_ready: "Shortest path is not available for this layer",
     merge_not_adjacent: "Selected objects are not in contact, merge is not possible",
+    multi_part_not_supported: "This tool is not available for objects made of several parts",
 };
 
 const { i18n } = declareComponentKeys<
@@ -35,6 +37,7 @@ const { i18n } = declareComponentKeys<
     | "shortest_path_not_supported"
     | "shortest_path_not_ready"
     | "merge_not_adjacent"
+    | "multi_part_not_supported"
 >()("useGetInteractionsFuncs");
 
 export type I18n = typeof i18n;
