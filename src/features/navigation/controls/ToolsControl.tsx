@@ -1,6 +1,6 @@
 import CoordinateAdvancedSearch from "geopf-extensions-openlayers/src/packages/Controls/SearchEngine/CoordinateAdvancedSearch.js";
 import GeoportalOverviewMap from "geopf-extensions-openlayers/src/packages/Controls/OverviewMap/GeoportalOverviewMap.js";
-import { Feature } from "ol";
+import { Feature, Overlay } from "ol";
 import { Control } from "ol/control";
 import GeoportalZoom from "geopf-extensions-openlayers/src/packages/Controls/Zoom/GeoportalZoom";
 import MeasureLength from "geopf-extensions-openlayers/src/packages/Controls/Measures/MeasureLength";
@@ -148,6 +148,14 @@ const useToolsControl = (): Control[] => {
     useEffect(() => {
         contextMenu.updateContextMenuItems?.(contextMenuItemsOptions);
     }, [contextMenu, contextMenuItemsOptions]);
+
+    useEffect(() => {
+        const closeButton: HTMLElement | null = contextMenu.panelPointInfoHeaderContainer?.querySelector(".GPpanelClose");
+        const removePin = () => (contextMenu as unknown as { _marker?: Overlay })._marker?.setPosition(undefined);
+
+        closeButton?.addEventListener("click", removePin);
+        return () => closeButton?.removeEventListener("click", removePin);
+    }, [contextMenu]);
 
     useEffect(() => {
         if (!map) return;
