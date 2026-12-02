@@ -55,7 +55,10 @@ export const usePointerMoveHandler = (props: UsePointerMoveHandlerProps) => {
             const disabledByInteraction = activeInteractions?.some(
                 (interaction) => interaction.get("type") !== undefined && interaction.get("disablesTooltip") === true
             );
-            const tooltipDisabled = evt.dragging || disabledByTool || disabledByInteraction;
+
+            const target = evt.originalEvent?.target;
+            const overControl = target instanceof Element && !!target.closest(".ol-overlaycontainer-stopevent");
+            const tooltipDisabled = evt.dragging || disabledByTool || disabledByInteraction || overControl;
 
             if (tooltipDisabled) {
                 clearHoverState();
