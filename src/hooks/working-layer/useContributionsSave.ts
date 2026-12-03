@@ -169,7 +169,7 @@ export function useContributionsSave({ pendingMessage, successMessage, errorMess
         }
 
         setIsLoading(true);
-        const pendingId = addAlertMessage(StatusMessage.info, pendingMessage);
+        const pendingId = addAlertMessage(StatusMessage.info, pendingMessage, null);
         try {
             const postResAll = await postTransactions(apis);
             const transactionStatuses: TransactionStatus[] = postResAll.map((res) => res.data);
