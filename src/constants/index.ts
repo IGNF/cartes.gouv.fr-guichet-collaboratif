@@ -22,6 +22,9 @@ export const COORD_EPSILON = 0.01;
 export const TILE_SIZE = 2048;
 export const TILE_MAX_FEATURES = 5000;
 
+export const WFS_LOAD_BUFFER_RATIO = 0.1;
+export const WFS_MAX_LOAD_EXTENTS = 4;
+
 export const APP_FOOTER_MIN_HEIGHT = 40;
 export const APP_HEADER_HEIGHT = 56;
 
