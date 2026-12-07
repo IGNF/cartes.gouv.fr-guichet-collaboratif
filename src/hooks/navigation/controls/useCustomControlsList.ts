@@ -42,7 +42,8 @@ const useCustomControlsList = (t: TranslationFunction<"CustomControls", Componen
                 title: t("selector"),
                 target: "drawing-tool-point-",
                 icon: "ri-cursor-line",
-                disabled: (isRasterLayer && !isRasterLayerQueryable) || mapWorkingLayer === REPORTS_LAYER_TYPE,
+                // Reports layer: select stays available, the map handles report hover/click by itself
+                disabled: isRasterLayer && !isRasterLayerQueryable,
                 enabled: true,
                 interaction: InteractionType.SELECT,
             },

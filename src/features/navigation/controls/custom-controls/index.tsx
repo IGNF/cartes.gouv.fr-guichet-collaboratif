@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef } from "react";
 import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import ButtonControl from "./ButtonControl";
-import { useContributionStore, useMapStore, useModalStore } from "@/store";
+import { useContributionStore, useMapStore, useModalStore, useReportStore } from "@/store";
 import AllReportsControl from "./AllReportsControl";
 import { useTranslation } from "@/i18n";
 import useCustomControlsList from "@/hooks/navigation/controls/useCustomControlsList";
@@ -13,6 +13,7 @@ import useGetInteractions from "@/hooks/navigation/controls/useGetInteractions";
 import { CustomControlItem, InteractionType } from "@/constants/communities/types";
 import { FeatureTypeFormActionMode } from "@/constants/contributions/types";
 import { FEATURE_TYPE_SELECTED_PROPERTY } from "@/constants";
+import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
 import ConfirmMultipleDeselection from "./ConfirmMultipleDeselection";
 import ConfirmMultipleObjectsActionModal from "@/features/working-layer/forms/ConfirmMultipleObjectsActionModal";
 import MergeFeatureAttributesModal from "@/features/working-layer/forms/MergeFeatureAttributesModal";
@@ -21,18 +22,21 @@ import SearchObjectsModal from "@/features/working-layer/modal/searchObjects/Sea
 import ExportMapModal from "./ExportMapModal";
 import NamedPositionModal from "../NamedPositionModal";
 import useKeyEvent from "@/hooks/useKeyEvent";
+import useCloseReportDrawer from "@/hooks/reports/useCloseReportDrawer";
 import MapOverlayPortal from "@/components/Layout/MapOverlayPortal";
 import { MapOverlaySlot } from "@/constants/navigation/mapOverlaySlots";
 
 const CustomControls = () => {
     const { map, mapWorkingLayer, clickedControl, setClickedControl, setWorkingLayerDrawerOpened, setClickedMapFeature, workingLayerDrawerOpened } =
         useMapStore();
-    const { selectedObjects, setSelectedObjects } = useContributionStore();
+    const { selectedObjects, setSelectedObjects, isReviewContribution } = useContributionStore();
+    const { drawerOpened, editReport, selectedReport } = useReportStore();
     const { confirmMultipleDeselectionModal, confirmMultipleObjectsActionModal } = useModalStore();
 
     const { t } = useTranslation({ CustomControls });
 
     const controlsList = useCustomControlsList(t);
+    const { handleCloseDrawer, guardSketchDiscard } = useCloseReportDrawer();
 
     const interactions = useGetInteractions();
     const interactionsFuncs = useGetInteractionsFuncs(interactions);
@@ -45,15 +49,16 @@ const CustomControls = () => {
         }
     }, [controlsList, clickedControl, setClickedControl]);
 
-    // Activate the select tool once on landing, as soon as the toolbar is ready
-    const hasAutoActivatedSelect = useRef(false);
+    // Select is the default tool: it takes over whenever no other tool is active on a working layer
+    // On the reports layer select is a toolbar state only, so it also stays the default while a report is shown
+    const isReportBeingWritten = editReport || (drawerOpened && !selectedReport);
+    const isReportFlowActive = mapWorkingLayer === REPORTS_LAYER_TYPE ? isReportBeingWritten : isReportBeingWritten || drawerOpened || !!selectedReport;
     useEffect(() => {
-        if (hasAutoActivatedSelect.current || !map || !mapWorkingLayer) return;
+        if (clickedControl || !map || !mapWorkingLayer || isReportFlowActive || isReviewContribution) return;
         const selectControl = controlsList.find((c) => c.interaction === InteractionType.SELECT);
         if (!selectControl || selectControl.disabled) return;
-        hasAutoActivatedSelect.current = true;
-        if (!clickedControl) setClickedControl(selectControl);
-    }, [controlsList, clickedControl, map, mapWorkingLayer, setClickedControl]);
+        setClickedControl(selectControl);
+    }, [controlsList, clickedControl, map, mapWorkingLayer, isReportFlowActive, isReviewContribution, setClickedControl]);
 
     useEffect(() => {
         if (selectedObjects.length === 0) {
@@ -117,9 +122,17 @@ const CustomControls = () => {
                 confirmMultipleDeselectionModal.open();
                 return;
             }
+            // A report is open: close it first (confirmation if its sketch has unsaved changes), then start a new one
+            if (control.interaction === InteractionType.CREATE_REPORT && drawerOpened && selectedReport && clickedControl?.id !== control.id) {
+                guardSketchDiscard(() => {
+                    handleCloseDrawer();
+                    onConfirm(control);
+                });
+                return;
+            }
             onConfirm(control);
         },
-        [clickedControl, selectedObjects, confirmMultipleDeselectionModal, onConfirm]
+        [clickedControl, selectedObjects, confirmMultipleDeselectionModal, onConfirm, drawerOpened, selectedReport, guardSketchDiscard, handleCloseDrawer]
     );
 
     useEffect(() => {
