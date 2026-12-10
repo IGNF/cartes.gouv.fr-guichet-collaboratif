@@ -274,6 +274,22 @@ export const getDependentColumns = (columns: FeatureTypeColumn[], parentName: st
     return dependents;
 };
 
+/** Columns linked by condition_field to the given column: its root ancestor followed by all the columns depending on it */
+export const getDependencyGroup = (columns: FeatureTypeColumn[], name: string): FeatureTypeColumn[] => {
+    const visited = new Set<string>();
+    let root = columns.find((col) => col.name === name);
+
+    while (root && !visited.has(root.name)) {
+        visited.add(root.name);
+        const parentName = getColumnValueMapping(root) ? root.condition_field : null;
+        const parent = parentName ? columns.find((col) => col.name === parentName) : undefined;
+        if (!parent) break;
+        root = parent;
+    }
+
+    return root ? [root, ...getDependentColumns(columns, root.name)] : [];
+};
+
 export const getIncoherentDependentResets = (dependents: FeatureTypeColumn[], values: Record<string, unknown>, changedName: string): Record<string, null> => {
     const nextValues = { ...values };
     const changed = new Set<string>([changedName]);
@@ -281,6 +297,7 @@ export const getIncoherentDependentResets = (dependents: FeatureTypeColumn[], va
 
     dependents.forEach((col) => {
         if (!col.condition_field || !changed.has(col.condition_field)) return;
+        if (col.read_only || col.automatic) return;
         if (!isEnumValueAllowed(col, nextValues[col.name], nextValues)) {
             nextValues[col.name] = null;
             resets[col.name] = null;

@@ -9,7 +9,7 @@ import { FeatureTypeColumn } from "@/constants/communities/types";
 import { useTranslation } from "@/i18n";
 import { useContributionStore } from "@/store";
 import { FeatureTypeMode } from "@/constants/contributions/types";
-import { getAllowedEnumValues, getDependentColumns, normalizeColumnEnum } from "@/constants/communities/utils";
+import { getAllowedEnumValues, getDependencyGroup, normalizeColumnEnum } from "@/constants/communities/utils";
 
 interface FeatureTypeFormFieldsProps {
     columns: FeatureTypeColumn[];
@@ -27,17 +27,12 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
 
     const handleCheckboxChange = useCallback(
         (column: FeatureTypeColumn, checked: boolean) => {
-            if (checked) {
-                // link dependent columns to maintain coherence
-                const toAdd = [column, ...getDependentColumns(columns, column.name)].filter(
-                    (col) => !col.read_only && !col.automatic && !columnsToModify.some((selected) => selected.name === col.name)
-                );
-                if (toAdd.length) {
-                    setColumnsToModify([...columnsToModify, ...toAdd]);
-                }
-            } else {
-                setColumnsToModify(columnsToModify.filter((col) => col.name !== column.name));
-            }
+            // Columns linked by condition_field are selected and unselected together: a value applied to several objects
+            // without its parent or its dependents could be incoherent with their own values
+            const group = getDependencyGroup(columns, column.name).filter((col) => col.name === column.name || (!col.read_only && !col.automatic));
+            const groupNames = new Set(group.map((col) => col.name));
+            const others = columnsToModify.filter((col) => !groupNames.has(col.name));
+            setColumnsToModify(checked ? [...others, ...group] : others);
         },
         [columns, columnsToModify, setColumnsToModify]
     );
