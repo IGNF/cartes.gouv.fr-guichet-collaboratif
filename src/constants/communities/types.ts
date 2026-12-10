@@ -95,6 +95,14 @@ export type FeatureTypeStyle = {
     types?: FeatureTypeStyleItem[];
 };
 
+/** Allowed values of a column according to the value of its parent column (`condition_field`) */
+export type FeatureTypeColumnMappingConstraint = {
+    type: "mapping";
+    mapping: Record<string, (string | number)[]>;
+};
+
+export type FeatureTypeColumnConstraint = FeatureTypeColumnMappingConstraint | { type: string; [key: string]: unknown };
+
 export type FeatureTypeColumn = {
     name: string;
     title: string;
@@ -115,6 +123,8 @@ export type FeatureTypeColumn = {
     automatic: boolean;
     formula?: string;
     queryable: boolean;
+    constraint?: FeatureTypeColumnConstraint | null;
+    condition_field?: string | null;
 };
 export type FeatureTypeSelectedStyle = { layer: string; selectedStyle: FeatureTypeStyle };
 

@@ -51,6 +51,8 @@ const mapColumns = (columns: FeatureTypeColumn[]) =>
             queryable: col.queryable,
             automatic: col.automatic,
             formula: col.formula,
+            constraint: col.constraint,
+            condition_field: col.condition_field,
         };
     });
 

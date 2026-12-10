@@ -9,7 +9,7 @@ import { FeatureTypeColumn } from "@/constants/communities/types";
 import { useTranslation } from "@/i18n";
 import { useContributionStore } from "@/store";
 import { FeatureTypeMode } from "@/constants/contributions/types";
-import { normalizeColumnEnum } from "@/constants/communities/utils";
+import { getAllowedEnumValues, getDependentColumns, normalizeColumnEnum } from "@/constants/communities/utils";
 
 interface FeatureTypeFormFieldsProps {
     columns: FeatureTypeColumn[];
@@ -28,14 +28,18 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
     const handleCheckboxChange = useCallback(
         (column: FeatureTypeColumn, checked: boolean) => {
             if (checked) {
-                if (!columnsToModify.some((col) => col.name === column.name)) {
-                    setColumnsToModify([...columnsToModify, column]);
+                // link dependent columns to maintain coherence
+                const toAdd = [column, ...getDependentColumns(columns, column.name)].filter(
+                    (col) => !col.read_only && !col.automatic && !columnsToModify.some((selected) => selected.name === col.name)
+                );
+                if (toAdd.length) {
+                    setColumnsToModify([...columnsToModify, ...toAdd]);
                 }
             } else {
                 setColumnsToModify(columnsToModify.filter((col) => col.name !== column.name));
             }
         },
-        [columnsToModify, setColumnsToModify]
+        [columns, columnsToModify, setColumnsToModify]
     );
 
     const dataColumns = useMemo(
@@ -47,6 +51,32 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
                     const isColumnSelected = !showTitleCellCheckbox || columnsToModify.some((column) => column.name === col.name);
                     const error = isColumnSelected ? validationErrors[col.name] : null;
                     const enumValues = normalizeColumnEnum(col.enum);
+                    const enumSelect = (parseValue: (value: string) => string | number) => {
+                        // Uses constraints if defined by condition_field
+                        const options: (string | number)[] = getAllowedEnumValues(col, formData);
+                        if (v !== null && v !== undefined && v !== "" && !options.some((opt) => String(opt) === String(v))) {
+                            options.push(v as string | number);
+                        }
+                        return (
+                            <Select
+                                label=""
+                                state={error ? "error" : "default"}
+                                stateRelatedMessage={error || undefined}
+                                nativeSelectProps={{
+                                    value: String(v ?? ""),
+                                    onChange: (e) => updateField(col.name, e.target.value ? parseValue(e.target.value) : null, col),
+                                    required: col.required && isColumnSelected,
+                                }}
+                            >
+                                <option value="">{t("select_placeholder")}</option>
+                                {options.map((opt, idx) => (
+                                    <option key={idx} value={opt}>
+                                        {opt}
+                                    </option>
+                                ))}
+                            </Select>
+                        );
+                    };
 
                     const isIdColumn = idName && col.name === idName;
                     const isReadOnly = col.read_only || col.automatic || isIdColumn;
@@ -90,25 +120,7 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
                             case "string":
                                 valueCell =
                                     enumValues.length > 0 ? (
-                                        <Select
-                                            label=""
-                                            state={error ? "error" : "default"}
-                                            stateRelatedMessage={error || undefined}
-                                            nativeSelectProps={{
-                                                value: String(v ?? ""),
-                                                onChange: (e) => updateField(col.name, e.target.value || null, col),
-                                                required: col.required && isColumnSelected,
-                                            }}
-                                        >
-                                            <option value="">{t("select_placeholder")}</option>
-                                            {enumValues
-                                                .filter((opt) => opt !== null)
-                                                .map((opt, idx) => (
-                                                    <option key={idx} value={opt ?? ""}>
-                                                        {opt}
-                                                    </option>
-                                                ))}
-                                        </Select>
+                                        enumSelect((value) => value)
                                     ) : (
                                         <Input
                                             label=""
@@ -129,25 +141,7 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
                             case "integer":
                                 valueCell =
                                     enumValues.length > 0 ? (
-                                        <Select
-                                            label=""
-                                            state={error ? "error" : "default"}
-                                            stateRelatedMessage={error || undefined}
-                                            nativeSelectProps={{
-                                                value: String(v ?? ""),
-                                                onChange: (e) => updateField(col.name, e.target.value ? Number(e.target.value) : null, col),
-                                                required: col.required && isColumnSelected,
-                                            }}
-                                        >
-                                            <option value="">{t("select_placeholder")}</option>
-                                            {enumValues
-                                                .filter((opt) => opt !== null)
-                                                .map((opt, idx) => (
-                                                    <option key={idx} value={opt ?? ""}>
-                                                        {opt}
-                                                    </option>
-                                                ))}
-                                        </Select>
+                                        enumSelect(Number)
                                     ) : (
                                         <Input
                                             label=""

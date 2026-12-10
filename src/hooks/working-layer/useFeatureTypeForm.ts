@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from "react";
 import { FeatureTypeColumn } from "@/constants/communities/types";
 import { useContributionStore } from "@/store";
 import { FeatureTypeMode } from "@/constants/contributions/types";
+import { getDependentColumns, getIncoherentDependentResets } from "@/constants/communities/utils";
 
 interface FeatureFormState {
     [key: string]: string | number | boolean | File[] | null;
@@ -10,7 +11,12 @@ interface FeatureFormState {
 export const useFeatureTypeForm = (
     pointData: Record<string, string | number | null> | null,
     columns: FeatureTypeColumn[],
-    validateField: (col: FeatureTypeColumn, value: string | number | boolean | File[] | null) => string | null,
+    validateField: (
+        col: FeatureTypeColumn,
+        value: string | number | boolean | File[] | null,
+        values?: FeatureFormState,
+        columns?: FeatureTypeColumn[]
+    ) => string | null,
     setValidationErrors: (errors: Record<string, string | null> | ((prev: Record<string, string | null>) => Record<string, string | null>)) => void
 ) => {
     const [formState, setFormState] = useState<{
@@ -50,6 +56,10 @@ export const useFeatureTypeForm = (
 
     const updateField = useCallback(
         (name: string, value: string | number | boolean | File[] | null, col: FeatureTypeColumn) => {
+            const changedValues: FeatureFormState = { ...formData, [name]: value };
+            const resets = getIncoherentDependentResets(columns, changedValues, name);
+            const nextValues: FeatureFormState = { ...changedValues, ...resets };
+
             setFormState((prev) => {
                 const sameContext = prev.pointDataRef === pointData && prev.columnsRef === columns && prev.isMultipleEditRef === isMultipleEdit;
                 const values = sameContext ? prev.values : {};
@@ -58,14 +68,17 @@ export const useFeatureTypeForm = (
                     pointDataRef: pointData,
                     columnsRef: columns,
                     isMultipleEditRef: isMultipleEdit,
-                    values: { ...values, [name]: value },
+                    values: { ...values, [name]: value, ...resets },
                 };
             });
 
-            const error = validateField(col, value);
-            setValidationErrors((prev: Record<string, string | null>) => ({ ...prev, [name]: error }));
+            const errors: Record<string, string | null> = { [name]: validateField(col, value, nextValues, columns) };
+            getDependentColumns(columns, name).forEach((dependent) => {
+                errors[dependent.name] = validateField(dependent, nextValues[dependent.name] ?? null, nextValues, columns);
+            });
+            setValidationErrors((prev: Record<string, string | null>) => ({ ...prev, ...errors }));
         },
-        [pointData, columns, isMultipleEdit, validateField, setValidationErrors]
+        [formData, pointData, columns, isMultipleEdit, validateField, setValidationErrors]
     );
 
     return {
