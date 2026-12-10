@@ -242,8 +242,16 @@ export const getAllowedEnumValues = (col: FeatureTypeColumn, values: Record<stri
 };
 
 export const isEnumValueAllowed = (col: FeatureTypeColumn, value: unknown, values: Record<string, unknown>): boolean => {
-    if (isEmptyFieldValue(value) || !getColumnValueMapping(col) || normalizeColumnEnum(col.enum).length === 0) return true;
-    return getAllowedEnumValues(col, values).some((allowedValue) => String(allowedValue) === String(value));
+    if (isEmptyFieldValue(value)) return true;
+    const mapping = getColumnValueMapping(col);
+    if (!mapping || !col.condition_field) return true;
+
+    const parentValue = values[col.condition_field];
+    if (isEmptyFieldValue(parentValue)) return true;
+
+    const parentKey = String(parentValue);
+    const mappedValues = Object.prototype.hasOwnProperty.call(mapping, parentKey) ? mapping[parentKey] : null;
+    return Array.isArray(mappedValues) && mappedValues.some((allowedValue) => String(allowedValue) === String(value));
 };
 
 /** Columns depending, directly or not, on the given column, parents before children */
@@ -266,12 +274,12 @@ export const getDependentColumns = (columns: FeatureTypeColumn[], parentName: st
     return dependents;
 };
 
-export const getIncoherentDependentResets = (columns: FeatureTypeColumn[], values: Record<string, unknown>, changedName: string): Record<string, null> => {
+export const getIncoherentDependentResets = (dependents: FeatureTypeColumn[], values: Record<string, unknown>, changedName: string): Record<string, null> => {
     const nextValues = { ...values };
     const changed = new Set<string>([changedName]);
     const resets: Record<string, null> = {};
 
-    getDependentColumns(columns, changedName).forEach((col) => {
+    dependents.forEach((col) => {
         if (!col.condition_field || !changed.has(col.condition_field)) return;
         if (!isEnumValueAllowed(col, nextValues[col.name], nextValues)) {
             nextValues[col.name] = null;

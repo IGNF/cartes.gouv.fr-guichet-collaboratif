@@ -54,10 +54,17 @@ export const useFeatureTypeForm = (
 
     const formData = useMemo(() => ({ ...baseFormData, ...localValues }), [baseFormData, localValues]);
 
+    const dependentsByColumn = useMemo(() => {
+        const parentNames = new Set(columns.map((col) => col.condition_field).filter((name): name is string => !!name));
+        return new Map([...parentNames].map((name) => [name, getDependentColumns(columns, name)]));
+    }, [columns]);
+
     const updateField = useCallback(
         (name: string, value: string | number | boolean | File[] | null, col: FeatureTypeColumn) => {
-            const changedValues: FeatureFormState = { ...formData, [name]: value };
-            const resets = getIncoherentDependentResets(columns, changedValues, name);
+            // Most columns have no dependent column: nothing to reset nor to validate again
+            const dependents = dependentsByColumn.get(name) ?? [];
+            const changedValues: FeatureFormState = dependents.length ? { ...formData, [name]: value } : { [name]: value };
+            const resets = dependents.length ? getIncoherentDependentResets(dependents, changedValues, name) : {};
             const nextValues: FeatureFormState = { ...changedValues, ...resets };
 
             setFormState((prev) => {
@@ -73,12 +80,12 @@ export const useFeatureTypeForm = (
             });
 
             const errors: Record<string, string | null> = { [name]: validateField(col, value, nextValues, columns) };
-            getDependentColumns(columns, name).forEach((dependent) => {
+            dependents.forEach((dependent) => {
                 errors[dependent.name] = validateField(dependent, nextValues[dependent.name] ?? null, nextValues, columns);
             });
             setValidationErrors((prev: Record<string, string | null>) => ({ ...prev, ...errors }));
         },
-        [formData, pointData, columns, isMultipleEdit, validateField, setValidationErrors]
+        [formData, dependentsByColumn, pointData, columns, isMultipleEdit, validateField, setValidationErrors]
     );
 
     return {
