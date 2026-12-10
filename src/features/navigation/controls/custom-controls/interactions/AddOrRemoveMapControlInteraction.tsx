@@ -14,6 +14,7 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
     useEffect(() => {
         // Reports layer: select is a toolbar state only, reports are hovered/clicked through the map listeners
         const isReportSelect = clickedControl?.interaction === InteractionType.SELECT && mapWorkingLayer === REPORTS_LAYER_TYPE;
+        if (isReportSelect && map) removeInteractionFromMap(InteractionType.SELECT, map);
         const shouldManageInteraction = clickedControl?.interaction && !isReportSelect;
         let didAddInteractions = false;
         let handleBoxEnd: (() => void) | undefined;
