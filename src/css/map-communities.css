@@ -143,7 +143,7 @@
     line-height: 1.5rem;
     max-height: 50vh;
     overflow-y: auto;
-    overflow-wrap: break-word0;
+    overflow-wrap: break-word;
     pointer-events: auto;
     white-space: pre-line;
 }
