@@ -197,7 +197,6 @@ export default function MainMap() {
             <WorkingLayerLabelMap />
             <BetaBadge />
             <CommunityToolbar />
-
             {map?.getAllLayers().length && <CustomControls />}
             {contributions.length > 0 && isReviewContribution && <ReviewContributions />}
             {selectedObjects.length > 1 && !isReviewContribution && <ReviewSelectedObjects />}
