@@ -118,3 +118,7 @@ div[id^="GPlayerStyleContent"].layer-symbology-content {
     align-items: center;
     gap: 0.625rem;
 }
+
+.feature-type-form-table .feature-type-form-required {
+    color: var(--text-default-error);
+}

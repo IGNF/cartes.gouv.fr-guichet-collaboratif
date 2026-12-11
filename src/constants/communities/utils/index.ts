@@ -1,6 +1,6 @@
 import { ComponentKey } from "@/i18n/types";
 import { TranslationFunction } from "i18nifty/typeUtils/TranslationFunction";
-import { ArrayGeoJSONProps, CommunityGeoservice, GeoJSONProps, LonLatNumber, ObjectProps } from "../types";
+import { ArrayGeoJSONProps, CommunityGeoservice, FeatureTypeColumn, GeoJSONProps, LonLatNumber, ObjectProps } from "../types";
 import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY } from "@/constants";
 import { parseWKTGeometry } from "@/constants/wkt";
 import { Map } from "ol";
@@ -211,6 +211,101 @@ export const normalizeColumnEnum = (enumValues: unknown): (string | number | nul
     }
 
     return [];
+};
+
+const isEmptyFieldValue = (value: unknown) => value === null || value === undefined || value === "";
+
+export const getColumnValueMapping = (col: FeatureTypeColumn): Record<string, unknown> | null => {
+    if (!col.condition_field || !col.constraint || col.constraint.type !== "mapping") return null;
+    const mapping = col.constraint.mapping;
+    return mapping && typeof mapping === "object" && !Array.isArray(mapping) ? (mapping as Record<string, unknown>) : null;
+};
+
+/**
+ * Returns the enum values of a column that can be selected according to the value of its parent column.
+ * - no mapping constraint or empty parent value: the whole enum
+ * - parent value not in the mapping, or mapped to an empty list: no value
+ */
+export const getAllowedEnumValues = (col: FeatureTypeColumn, values: Record<string, unknown>): (string | number)[] => {
+    const enumValues = normalizeColumnEnum(col.enum).filter((value): value is string | number => value !== null);
+    const mapping = getColumnValueMapping(col);
+    if (!mapping || !col.condition_field) return enumValues;
+
+    const parentValue = values[col.condition_field];
+    if (isEmptyFieldValue(parentValue)) return enumValues;
+
+    const parentKey = String(parentValue);
+    const mappedValues = Object.prototype.hasOwnProperty.call(mapping, parentKey) ? normalizeColumnEnum(mapping[parentKey]) : [];
+    const allowed = new Set(mappedValues.filter((value) => value !== null).map(String));
+
+    return enumValues.filter((value) => allowed.has(String(value)));
+};
+
+export const isEnumValueAllowed = (col: FeatureTypeColumn, value: unknown, values: Record<string, unknown>): boolean => {
+    if (isEmptyFieldValue(value)) return true;
+    const mapping = getColumnValueMapping(col);
+    if (!mapping || !col.condition_field) return true;
+
+    const parentValue = values[col.condition_field];
+    if (isEmptyFieldValue(parentValue)) return true;
+
+    const parentKey = String(parentValue);
+    const mappedValues = Object.prototype.hasOwnProperty.call(mapping, parentKey) ? mapping[parentKey] : null;
+    return Array.isArray(mappedValues) && mappedValues.some((allowedValue) => String(allowedValue) === String(value));
+};
+
+/** Columns depending, directly or not, on the given column, parents before children */
+export const getDependentColumns = (columns: FeatureTypeColumn[], parentName: string): FeatureTypeColumn[] => {
+    const dependents: FeatureTypeColumn[] = [];
+    const visited = new Set<string>([parentName]);
+    const queue = [parentName];
+
+    while (queue.length) {
+        const current = queue.shift();
+        columns.forEach((col) => {
+            if (col.condition_field === current && getColumnValueMapping(col) && !visited.has(col.name)) {
+                visited.add(col.name);
+                dependents.push(col);
+                queue.push(col.name);
+            }
+        });
+    }
+
+    return dependents;
+};
+
+/** Columns linked by condition_field to the given column: its root ancestor followed by all the columns depending on it */
+export const getDependencyGroup = (columns: FeatureTypeColumn[], name: string): FeatureTypeColumn[] => {
+    const visited = new Set<string>();
+    let root = columns.find((col) => col.name === name);
+
+    while (root && !visited.has(root.name)) {
+        visited.add(root.name);
+        const parentName = getColumnValueMapping(root) ? root.condition_field : null;
+        const parent = parentName ? columns.find((col) => col.name === parentName) : undefined;
+        if (!parent) break;
+        root = parent;
+    }
+
+    return root ? [root, ...getDependentColumns(columns, root.name)] : [];
+};
+
+export const getIncoherentDependentResets = (dependents: FeatureTypeColumn[], values: Record<string, unknown>, changedName: string): Record<string, null> => {
+    const nextValues = { ...values };
+    const changed = new Set<string>([changedName]);
+    const resets: Record<string, null> = {};
+
+    dependents.forEach((col) => {
+        if (!col.condition_field || !changed.has(col.condition_field)) return;
+        if (col.read_only || col.automatic) return;
+        if (!isEnumValueAllowed(col, nextValues[col.name], nextValues)) {
+            nextValues[col.name] = null;
+            resets[col.name] = null;
+            changed.add(col.name);
+        }
+    });
+
+    return resets;
 };
 
 export const isDateFormat = (value: string) => {
