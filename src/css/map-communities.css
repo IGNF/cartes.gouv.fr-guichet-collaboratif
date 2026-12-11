@@ -141,8 +141,27 @@
     color: var(--text-default-grey);
     font-size: 0.875rem;
     line-height: 1.5rem;
-    max-height: 30vh;
+    max-height: 50vh;
     overflow-y: auto;
+    overflow-wrap: break-word0;
+    pointer-events: auto;
+    white-space: pre-line;
+}
+
+.community-title-info img {
+    display: block;
+    max-width: 100%;
+    max-height: 12rem;
+    object-fit: contain;
+}
+
+.community-title-info a:has(> img) {
+    display: inline-block;
+    background-image: none;
+}
+
+.community-title-info a:has(> img)::after {
+    content: none;
 }
 
 .community-toolbar-wrapper {
