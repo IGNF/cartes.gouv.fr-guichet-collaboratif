@@ -85,7 +85,6 @@ export const useCommunityStore = create<CommunityStore>((set, get) => ({
 
     removeAlertMessage: (id) => {
         const newMessages = get().alertMessages.filter((m) => m.id !== id);
-        if (!newMessages.length) idMessageCounter = 0;
         set(() => {
             return { alertMessages: newMessages };
         });

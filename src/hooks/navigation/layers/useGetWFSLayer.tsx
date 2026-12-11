@@ -1,30 +1,133 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useCommunityStore } from "@/store/useCommunityStore";
 import VectorSource, { VectorSourceEvent } from "ol/source/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
 import { Collection, Feature } from "ol";
 import { Geometry } from "ol/geom";
 import GeoJSON from "ol/format/GeoJSON";
-import { bbox as bboxStrategy } from "ol/loadingstrategy";
 import { ArrayGeoJSONProps, CommunityGeoservice, GeoJSONProps, StatusMessage } from "@/constants/communities/types";
-import { useQueryClient } from "@tanstack/react-query";
+import { CancelledError, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import { useContributionStore, useMapStore } from "@/store";
 import { declareComponentKeys, useTranslation } from "@/i18n";
 
 import { transformExtent } from "ol/proj";
-import { Extent } from "ol/extent";
+import { containsExtent, createEmpty, Extent, extend, getDifference, getHeight, getIntersection, getWidth } from "ol/extent";
 import { arrayToGeoJSON, getGeoJSONProps } from "@/constants/communities/utils";
 import { getDirectionStyles, getWebGLStyle } from "@/constants/styles";
-import { FEATURE_TYPE_SELECTED_PROPERTY, LAYER_FEATURE_TYPE, SOURCE_PENDING_SWAP_PROPERTY, TILE_MAX_FEATURES } from "@/constants";
+import {
+    COORD_EPSILON,
+    FEATURE_TYPE_SELECTED_PROPERTY,
+    LAYER_FEATURE_TYPE,
+    SOURCE_PENDING_SWAP_PROPERTY,
+    TILE_MAX_FEATURES,
+    WFS_LOAD_BUFFER_RATIO,
+    WFS_MAX_LOAD_EXTENTS,
+    DEFAULT_ALERT_TIMEOUT,
+} from "@/constants";
 import { getSourceRevision } from "@/constants/utils";
+import { ContributionType } from "@/constants/contributions/types";
+import { getFeatureBackendId } from "@/constants/contributions/utils";
 import VectorLayer from "ol/layer/Vector";
 import { Stroke, Style } from "ol/style";
 import Text from "ol/style/Text";
 import { LayerGroupSource } from "@/classes/LayerGroupSource";
 import { ObjectEvent } from "ol/Object";
+import { EventsKey } from "ol/events";
+import { unByKey } from "ol/Observable";
 import { getAxiosApi } from "@/api";
 
 type WFSData = GeoJSONProps | ArrayGeoJSONProps[];
+
+interface ExtentLoad {
+    extent: Extent;
+    revision: number;
+    queryKey: string[] | null;
+    cancelled: boolean;
+}
+
+interface SourceLoadState {
+    // avoid multiple simultaneous loads of the same extent and multiple errors
+    loads: Set<ExtentLoad>;
+    buffer: { revision: number; pages: WFSData[] } | null;
+    lastErrorAlert: number;
+    loaded: { revision: number; extents: Extent[] };
+}
+
+const sourceLoadStates = new WeakMap<VectorSource, SourceLoadState>();
+
+const getSourceLoadState = (source: VectorSource): SourceLoadState => {
+    let state = sourceLoadStates.get(source);
+    if (!state) {
+        state = { loads: new Set(), buffer: null, lastErrorAlert: 0, loaded: { revision: 0, extents: [] } };
+        sourceLoadStates.set(source, state);
+    }
+    return state;
+};
+
+const shouldAlertLoadError = (state: SourceLoadState) => {
+    const now = Date.now();
+    if (now - state.lastErrorAlert < DEFAULT_ALERT_TIMEOUT) return false;
+    state.lastErrorAlert = now;
+    return true;
+};
+
+// Extent grown by a margin, so small pan does not need refresh
+const getMarginExtent = (extent: Extent): Extent => {
+    const marginX = WFS_LOAD_BUFFER_RATIO * getWidth(extent);
+    const marginY = WFS_LOAD_BUFFER_RATIO * getHeight(extent);
+    return [extent[0] - marginX, extent[1] - marginY, extent[2] + marginX, extent[3] + marginY];
+};
+
+const getViewExtent = (): Extent | null => {
+    const map = useMapStore.getState().map;
+    const size = map?.getSize();
+    return map && size ? map.getView().calculateExtent(size) : null;
+};
+
+// Sharing an edge is not enough: the extents requested around an already loaded one touch it
+const overlaps = (extent1: Extent, extent2: Extent) => {
+    const intersection = getIntersection(extent1, extent2);
+    return getWidth(intersection) > COORD_EPSILON && getHeight(intersection) > COORD_EPSILON;
+};
+
+// A load is still needed while it overlaps the view with its margin
+const isExtentInView = (extent: Extent) => {
+    const viewExtent = getViewExtent();
+    return !viewExtent || overlaps(extent, getMarginExtent(viewExtent));
+};
+
+// Parts of the extent that none of the already requested extents covers. Slivers are dropped: after a pan back and forth,
+// the edges of the view and of a requested extent only differ by a rounding error, not worth a request
+const subtractExtents = (extent: Extent, covered: Extent[]) =>
+    covered
+        .reduce<Extent[]>((pieces, coveredExtent) => pieces.flatMap((piece) => getDifference(piece, coveredExtent)), [extent])
+        .filter((piece) => getWidth(piece) > COORD_EPSILON && getHeight(piece) > COORD_EPSILON);
+
+// The strategy must not mutate anything: OpenLayers calls it on every render
+const getExtentsToLoad = (source: VectorSource, extent: Extent): Extent[] => {
+    const { loaded } = getSourceLoadState(source);
+    const covered = loaded.revision === getSourceRevision(source) ? loaded.extents : [];
+    if (!subtractExtents(extent, covered).length) return [];
+
+    const pieces = subtractExtents(getMarginExtent(extent), covered);
+    if (pieces.length <= WFS_MAX_LOAD_EXTENTS) return pieces;
+    return [pieces.reduce(extend, createEmpty())];
+};
+
+// Both go together, otherwise an extent given back would be considered loaded by the strategy
+const recordLoadedExtent = (state: SourceLoadState, revision: number, extent: Extent) => {
+    if (state.loaded.revision !== revision) state.loaded = { revision, extents: [] };
+    state.loaded.extents = state.loaded.extents.filter((loadedExtent) => !containsExtent(extent, loadedExtent));
+    state.loaded.extents.push(extent);
+};
+
+const releaseExtent = (source: VectorSource, state: SourceLoadState, revision: number, extent: Extent) => {
+    source.removeLoadedExtent(extent);
+    if (state.loaded.revision === revision) state.loaded.extents = state.loaded.extents.filter((loadedExtent) => loadedExtent !== extent);
+};
+
+const isLoadCancelled = (error: unknown) => error instanceof CancelledError || axios.isCancel(error);
 
 function useGetWFSLayer(geoservice: CommunityGeoservice) {
     const { addAlertMessage } = useCommunityStore();
@@ -64,7 +167,16 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
                 featureProjection: mapProjCode,
             });
 
-            wfsSource.addFeatures(features);
+            // The server still holds the features deleted locally until the contributions are saved: do not bring them back
+            const deletedIds = new Set<unknown>(
+                useContributionStore
+                    .getState()
+                    .contributions.filter((contr) => contr.type === ContributionType.DELETE && contr.layer === geoservice.layer)
+                    .map((contr) => getFeatureBackendId(contr.feature))
+                    .filter((id) => id !== undefined && id !== null)
+            );
+
+            wfsSource.addFeatures(deletedIds.size ? features.filter((feature) => !deletedIds.has(getFeatureBackendId(feature))) : features);
         },
         [geoProjCode, mapProjCode, geoservice]
     );
@@ -86,66 +198,94 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
         }
     }, []);
 
-    async function wfsLoader(
-        extent: Extent,
-        wfsSource: VectorSource,
-        page: number = 0,
-        revision: number = getSourceRevision(wfsSource),
-        pendingPages: WFSData[] = []
-    ) {
+    async function wfsLoader(extent: Extent, wfsSource: VectorSource) {
+        const loadState = getSourceLoadState(wfsSource);
+        const revision = getSourceRevision(wfsSource);
+        // One entry per requested extent
+        const load: ExtentLoad = { extent, revision, queryKey: null, cancelled: false };
+        const pendingPages: WFSData[] = [];
+        loadState.loads.add(load);
+        recordLoadedExtent(loadState, revision, extent);
+
         try {
-            const transformedExtent = transformExtent(extent, mapProjCode, geoProjCode);
-            const isWFS2 = geoservice.version && String(geoservice.version).startsWith("2");
-            const isWFS1 = geoservice.version && String(geoservice.version).startsWith("1.0");
-            const url =
-                `${geoservice.url}${geoservice.url.includes("?") ? "" : "?"}SERVICE=WFS` +
-                (geoservice.version ? `&VERSION=${geoservice.version || "1.1.0"}` : "") +
-                `&REQUEST=GetFeature` +
-                (isWFS2 ? `&TYPENAMES=${geoservice.layer}` : `&typename=${geoservice.layer}`) +
-                `&outputFormat=${"application/json"}` +
-                `&SRSNAME=${geoProjCode}` +
-                (isWFS2
-                    ? `&COUNT=${TILE_MAX_FEATURES}&STARTINDEX=${page * TILE_MAX_FEATURES}`
-                    : `&maxFeatures=${TILE_MAX_FEATURES}${isWFS1 ? "" : `&offset=${page * TILE_MAX_FEATURES}`}`) +
-                urlsFilters +
-                `&bbox=${transformedExtent.join(",")},${geoProjCode}`;
+            for (let page = 0; ; page++) {
+                if (revision !== getSourceRevision(wfsSource)) return;
+                // Not requested at all if the view has left the extent (delegate to ol)
+                if (load.cancelled || !isExtentInView(extent)) {
+                    releaseExtent(wfsSource, loadState, revision, extent);
+                    return;
+                }
 
-            // The revision keeps a load started after a refresh from joining a request that is still in flight from before it
-            const queryKey = [
-                `GET_WFS_GET_FEATURES_${geoservice.url}_${geoservice.version}_${geoservice.layer}_${transformedExtent.join(",")}_${page}_${revision}`,
-            ];
-            const data: WFSData = await queryClient.query({
-                queryKey,
-                queryFn: async () => {
-                    const api = await getAxiosApi();
-                    const { data } = await api.get(url);
-                    return data;
-                },
-                retry: 1,
-                staleTime: Infinity,
-                gcTime: 0,
-            });
+                const transformedExtent = transformExtent(extent, mapProjCode, geoProjCode);
+                const isWFS2 = geoservice.version && String(geoservice.version).startsWith("2");
+                const isWFS1 = geoservice.version && String(geoservice.version).startsWith("1.0");
+                const url =
+                    `${geoservice.url}${geoservice.url.includes("?") ? "" : "?"}SERVICE=WFS` +
+                    (geoservice.version ? `&VERSION=${geoservice.version || "1.1.0"}` : "") +
+                    `&REQUEST=GetFeature` +
+                    (isWFS2 ? `&TYPENAMES=${geoservice.layer}` : `&typename=${geoservice.layer}`) +
+                    `&outputFormat=${"application/json"}` +
+                    `&SRSNAME=${geoProjCode}` +
+                    (isWFS2
+                        ? `&COUNT=${TILE_MAX_FEATURES}&STARTINDEX=${page * TILE_MAX_FEATURES}`
+                        : `&maxFeatures=${TILE_MAX_FEATURES}${isWFS1 ? "" : `&offset=${page * TILE_MAX_FEATURES}`}`) +
+                    urlsFilters +
+                    `&bbox=${transformedExtent.join(",")},${geoProjCode}`;
 
-            // The source was reloaded while this request was in flight: its response may predate the reload, drop it
-            if (revision !== getSourceRevision(wfsSource)) return;
+                // The revision keeps a load started after a refresh from joining a request that is still in flight from before it
+                const queryKey = [
+                    `GET_WFS_GET_FEATURES_${geoservice.url}_${geoservice.version}_${geoservice.layer}_${transformedExtent.join(",")}_${page}_${revision}`,
+                ];
+                load.queryKey = queryKey;
+                let data: WFSData;
+                try {
+                    data = await queryClient.query({
+                        queryKey,
+                        queryFn: async ({ signal }) => {
+                            const api = await getAxiosApi();
+                            const { data } = await api.get(url, { signal });
+                            return data;
+                        },
+                        retry: (failureCount, error) => failureCount < 1 && !isLoadCancelled(error),
+                        staleTime: Infinity,
+                        gcTime: 0,
+                    });
+                } finally {
+                    load.queryKey = null;
+                }
 
-            const hasNextPage = (Array.isArray(data) ? data.length : data.features.length) === TILE_MAX_FEATURES;
-            const isSwapPending = wfsSource.get(SOURCE_PENDING_SWAP_PROPERTY) === true;
+                if (revision !== getSourceRevision(wfsSource)) return;
 
-            // Wait for every page before swapping, otherwise the layer would only show the first one for a while
-            pendingPages.push(data);
-            if (!(isSwapPending && hasNextPage)) {
-                if (isSwapPending) swapSourceFeatures(wfsSource);
-                pendingPages.forEach((pageData) => addFeaturesToSource(wfsSource, pageData));
-                pendingPages = [];
+                const hasNextPage = (Array.isArray(data) ? data.length : data.features.length) === TILE_MAX_FEATURES;
+
+                if (wfsSource.get(SOURCE_PENDING_SWAP_PROPERTY) === true) {
+                    pendingPages.push(data);
+                } else {
+                    addFeaturesToSource(wfsSource, data);
+                }
+                if (!hasNextPage) break;
             }
 
-            if (hasNextPage) await wfsLoader(extent, wfsSource, page + 1, revision, pendingPages);
-        } catch {
-            addAlertMessage(StatusMessage.error, t("loading_layer_error", { layerTitle: geoservice.title }), 3000);
-            // The reload failed: the features still on screen are outdated (stale fingerprint), do not keep them
+            if (pendingPages.length) {
+                if (loadState.buffer?.revision !== revision) loadState.buffer = { revision, pages: [] };
+                loadState.buffer.pages.push(...pendingPages);
+            }
+        } catch (error) {
+            // Whatever the cause, the extent has not been (fully) loaded (delegate to ol)
+            releaseExtent(wfsSource, loadState, revision, extent);
+            if (load.cancelled || isLoadCancelled(error)) return;
+            if (!shouldAlertLoadError(loadState)) return;
+            addAlertMessage(StatusMessage.error, t("loading_layer_error", { layerTitle: geoservice.title }));
+        } finally {
+            loadState.loads.delete(load);
             if (revision === getSourceRevision(wfsSource) && wfsSource.get(SOURCE_PENDING_SWAP_PROPERTY) === true) {
-                swapSourceFeatures(wfsSource);
+                const isReloadInFlight = [...loadState.loads].some((l) => l.revision === revision);
+                if (!isReloadInFlight) {
+                    const pages = loadState.buffer?.revision === revision ? loadState.buffer.pages : [];
+                    loadState.buffer = null;
+                    swapSourceFeatures(wfsSource);
+                    pages.forEach((pageData) => addFeaturesToSource(wfsSource, pageData));
+                }
             }
         }
     }
@@ -154,13 +294,33 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
         const source = new VectorSource<Feature<Geometry>>({
             format: new GeoJSON(),
             loader: (extent) => {
-                void wfsLoader(extent as Extent, source, 0);
+                void wfsLoader(extent as Extent, source);
             },
-            strategy: bboxStrategy,
+            strategy: (extent): Extent[] => getExtentsToLoad(source, extent as Extent),
         });
 
         return source;
     }, [addAlertMessage, addFeaturesToSource, geoProjCode, geoservice, mapProjCode, queryClient, t, urlsFilters]);
+
+    // Stop the requests of the extents the view has left, and every request of a source that is discarded
+    useEffect(() => {
+        const cancelLoads = (onlyOutOfView: boolean) => {
+            const viewExtent = onlyOutOfView ? getViewExtent() : null;
+            const neededExtent = viewExtent && getMarginExtent(viewExtent);
+            getSourceLoadState(wfsSource).loads.forEach((load) => {
+                if (neededExtent && overlaps(load.extent, neededExtent)) return;
+                load.cancelled = true;
+                if (load.queryKey) void queryClient.cancelQueries({ queryKey: load.queryKey, exact: true });
+            });
+        };
+        const onMoveEnd = () => cancelLoads(true);
+
+        map?.on("moveend", onMoveEnd);
+        return () => {
+            map?.un("moveend", onMoveEnd);
+            cancelLoads(false);
+        };
+    }, [map, wfsSource, queryClient]);
 
     const wfsSourceLabels = useMemo(() => new VectorSource<Feature<Geometry>>(), []);
 
@@ -205,31 +365,55 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
         }
     }, []);
 
+    // Label clone of each feature of the source, with the listeners keeping both in sync
+    const labelClonesRef = useRef(new Map<Feature, { clone: Feature; listeners: EventsKey[] }>());
+
     const addFeaturesToLabels = useCallback(
         (e: VectorSourceEvent) => {
             const feature = e.feature;
             if (!feature) return;
             const fCloned = feature.clone();
-            feature.on("propertychange", (e) => changeFeatureProperty(e, feature, fCloned));
-            fCloned.on("propertychange", (e) => changeFeatureProperty(e, fCloned, feature));
+            const listeners = [
+                feature.on("propertychange", (e) => changeFeatureProperty(e, feature, fCloned)),
+                fCloned.on("propertychange", (e) => changeFeatureProperty(e, fCloned, feature)),
+            ];
+            labelClonesRef.current.set(feature, { clone: fCloned, listeners });
             wfsSourceLabels.addFeature(fCloned);
         },
         [wfsSourceLabels, changeFeatureProperty]
     );
 
+    // A feature removed from the source (deleted, cancelled contribution...) must not leave its label / direction arrows on the map
+    const removeFeatureFromLabels = useCallback(
+        (e: VectorSourceEvent) => {
+            const labelClone = e.feature && labelClonesRef.current.get(e.feature);
+            if (!e.feature || !labelClone) return;
+            unByKey(labelClone.listeners);
+            labelClonesRef.current.delete(e.feature);
+            if (wfsSourceLabels.hasFeature(labelClone.clone)) wfsSourceLabels.removeFeature(labelClone.clone);
+        },
+        [wfsSourceLabels]
+    );
+
     // The source is cleared when its features are swapped (after a transaction): drop the label clones, they are re-created
-    const onSourceClear = useCallback(() => wfsSourceLabels.clear(), [wfsSourceLabels]);
+    const onSourceClear = useCallback(() => {
+        labelClonesRef.current.forEach(({ listeners }) => unByKey(listeners));
+        labelClonesRef.current.clear();
+        wfsSourceLabels.clear();
+    }, [wfsSourceLabels]);
 
     useEffect(() => {
         wfsSource.on("addfeature", addFeaturesToLabels);
+        wfsSource.on("removefeature", removeFeatureFromLabels);
         wfsSource.on("clear", onSourceClear);
 
         return () => {
             wfsSource.un("addfeature", addFeaturesToLabels);
+            wfsSource.un("removefeature", removeFeatureFromLabels);
             wfsSource.un("clear", onSourceClear);
-            wfsSourceLabels.clear();
+            onSourceClear();
         };
-    }, [wfsSource, addFeaturesToLabels, onSourceClear, wfsSourceLabels]);
+    }, [wfsSource, addFeaturesToLabels, removeFeatureFromLabels, onSourceClear, wfsSourceLabels]);
 
     useEffect(() => {
         if (!geoservice.featureType) return;

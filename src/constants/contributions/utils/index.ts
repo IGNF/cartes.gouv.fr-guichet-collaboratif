@@ -1,4 +1,11 @@
-import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY, FEATURE_TYPE_NEW_Z_COOD, FEATURE_TYPE_SELECTED_PROPERTY } from "@/constants";
+import {
+    EDITING_ORIGINAL_FEATURE_PROPERTY,
+    FEATURE_TYPE_DATA_PROPERTY,
+    FEATURE_TYPE_EDITING_PROPERTY,
+    FEATURE_TYPE_GEOSERVICE_PROPERTY,
+    FEATURE_TYPE_NEW_Z_COOD,
+    FEATURE_TYPE_SELECTED_PROPERTY,
+} from "@/constants";
 import { CommunityGeoservice, ObjectProps, OperatorType } from "@/constants/communities/types";
 import { getWebGLValidProperties } from "@/constants/communities/utils";
 import { Feature, Map } from "ol";
@@ -8,6 +15,7 @@ import { Interaction } from "ol/interaction";
 import VectorSource from "ol/source/Vector";
 import { CoordinateType, GeometryFeatueParams } from "@/constants/reports/types";
 import { Coordinate } from "ol/coordinate";
+import { Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Polygon } from "ol/geom";
 
 export const addFeatureProperties = (feat: Feature, geoservice: CommunityGeoservice | undefined, contributions: Contribution[]) => {
     const featureTypeData: ObjectProps = {};
@@ -51,6 +59,8 @@ export const resetContributionToMap = (map: Map, contr: Contribution) => {
 
     contr.feature.unset(FEATURE_TYPE_SELECTED_PROPERTY);
     contr.initialFeature?.unset(FEATURE_TYPE_SELECTED_PROPERTY);
+    contr.feature.unset(FEATURE_TYPE_EDITING_PROPERTY);
+    contr.initialFeature?.unset(FEATURE_TYPE_EDITING_PROPERTY);
 
     if (featLayerSource) {
         switch (contr.type) {
@@ -67,6 +77,16 @@ export const resetContributionToMap = (map: Map, contr: Contribution) => {
         }
     }
 };
+
+/** Identifier of the feature on the backend (value of the `idName` column of its geoservice), undefined when unknown */
+export const getFeatureBackendId = (feature: Feature): unknown => {
+    const geoservice = feature.get(FEATURE_TYPE_GEOSERVICE_PROPERTY) as CommunityGeoservice | undefined;
+    const data = feature.get(FEATURE_TYPE_DATA_PROPERTY) as Record<string, unknown> | undefined;
+    return geoservice?.idName && data ? data[geoservice.idName] : undefined;
+};
+
+/** Working layer feature behind a geometry editing proxy (or the feature itself when it is not a proxy) */
+export const getEditedFeature = (feature: Feature): Feature => (feature.get(EDITING_ORIGINAL_FEATURE_PROPERTY) as Feature | undefined) ?? feature;
 
 export const restoreFeature = (feature: Feature, initialFeature: Feature) => {
     const initialProperties = initialFeature.getProperties();
@@ -112,6 +132,24 @@ export const setFeatNewCoords = (feat: Feature, initialFeature?: Feature) => {
 
     const coordinates = addMissingZ(geometry.getCoordinates() as NestedCoordinates);
     if (hasMissingZ) geometry.setCoordinates(coordinates as CoordinateType);
+};
+
+// Tells whether the geometry is made of several parts (a multi geometry holding a single part is not)
+export const isMultiPartGeometry = (geometry: Geometry | null | undefined): boolean =>
+    (geometry instanceof MultiPolygon || geometry instanceof MultiLineString || geometry instanceof MultiPoint) && geometry.getCoordinates().length > 1;
+
+// Vertices of a line: a LineString, or a MultiLineString made of a single part
+export const getSingleLineCoordinates = (geometry: Geometry | null | undefined): Coordinate[] | null => {
+    if (geometry instanceof LineString) return geometry.getCoordinates();
+    if (geometry instanceof MultiLineString && !isMultiPartGeometry(geometry)) return geometry.getCoordinates()[0] ?? null;
+    return null;
+};
+
+// Same for rings
+export const getSinglePolygonCoordinates = (geometry: Geometry | null | undefined): Coordinate[][] | null => {
+    if (geometry instanceof Polygon) return geometry.getCoordinates();
+    if (geometry instanceof MultiPolygon && !isMultiPartGeometry(geometry)) return geometry.getCoordinates()[0] ?? null;
+    return null;
 };
 
 export const isPointOnSegment = (A: Coordinate, B: Coordinate, P: Coordinate) => {
@@ -181,7 +219,6 @@ export const hasFeatureDataChanged = (feat: Feature, newData: Record<string, unk
 
     return Object.entries(newData).some(([key, value]) => {
         const column = geoservice?.columns.find((col) => col.name === key);
-        if (column?.read_only && column.automatic) return false;
 
         const currentValue = featData[key];
         if (areEqual(value, currentValue)) return false;

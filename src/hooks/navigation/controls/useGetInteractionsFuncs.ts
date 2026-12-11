@@ -12,13 +12,15 @@ import {
     FEATURE_TYPE_FINGERPRINT_COLUMN,
     FEATURE_TYPE_NEW_PROPERTY,
     FEATURE_TYPE_PENDING_FORM_PROPERTY,
+    FEATURE_TYPE_EDITING_PROPERTY,
     FEATURE_TYPE_SELECTED_PROPERTY,
-    POINTER_HIT_DETECTION_TOLERENCE,
 } from "@/constants";
 import {
     addFeatureProperties,
     addInteractionToMap,
-    isPointOnSegment,
+    getEditedFeature,
+    getSingleLineCoordinates,
+    isMultiPartGeometry,
     removeInteractionFromMap,
     restoreFeature,
     setFeatNewCoords,
@@ -29,9 +31,10 @@ import { Coordinate } from "ol/coordinate";
 import BaseEvent from "ol/events/Event";
 import { useCommunityStore, useContributionStore, useMapStore, useModalStore } from "@/store";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { CustomControlItem, GeoserviceFeatureTypeProp, InteractionType, StatusMessage } from "@/constants/communities/types";
+import { CommunityLayerRoleType, CustomControlItem, GeoserviceFeatureTypeProp, InteractionType, StatusMessage } from "@/constants/communities/types";
 import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
-import { LineString, SimpleGeometry } from "ol/geom";
+import { getClosestSegment, getClosestSourceFeature, getNearestFeatureAtPixel, getSourceFeaturesAtCoordinate } from "@/constants/navigation/hitDetection";
+import { LineString, MultiLineString, SimpleGeometry } from "ol/geom";
 import { FeatureTypeMode } from "@/constants/contributions/types";
 import { useTranslation } from "@/i18n";
 import { useFeatureFormGuard } from "@/hooks/working-layer/useFeatureFormGuard";
@@ -39,17 +42,19 @@ import useStableCallback from "@/hooks/useStableCallback";
 import ShortestPathWorker from "./shortestPath/shortestPath.worker.ts?worker";
 import type { ShortestPathWorkerRequest, ShortestPathWorkerResponse } from "./shortestPath/shortestPath.worker";
 import { useContributionAuthorisation } from "@/hooks/working-layer/useContributionAuthorisation";
+import { useRefreshAutomaticFields } from "@/hooks/working-layer/useRefreshAutomaticFields";
 
 let initialFeat: Feature | null = null;
 let lastPointedFeat: Feature | null = null;
 let clipboardFeature: Feature | null = null;
 
 const useGetInteractionsFuncs = (props: InteractionsProps) => {
-    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature } = useMapStore();
+    const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature, setClickableFeatures } = useMapStore();
     const { selectedObjects, getCreateContributions, saveContribution, setIsModifying, setSelectedObjects, setFeatureTypeMode } = useContributionStore();
     const { searchModal, exportMapModal, confirmMultipleDeselectionModal, mergeFeatureAttributesModal } = useModalStore();
     const { communityLayers, addAlertMessage, removeAlertMessage } = useCommunityStore();
     const authoriseContribution = useContributionAuthorisation();
+    const refreshAutomaticFields = useRefreshAutomaticFields();
 
     const { t } = useTranslation({ useGetInteractionsFuncs });
 
@@ -175,13 +180,26 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
         const didWorkingLayerChange = previousWorkingLayer !== mapWorkingLayer;
         previousWorkingLayerRef.current = mapWorkingLayer;
 
-        if (!didWorkingLayerChange || clickedControl?.interaction !== InteractionType.ADD_OBJECT) return;
+        if (!didWorkingLayerChange) return;
 
-        if (map) {
-            removeInteractionFromMap(InteractionType.ADD_OBJECT, map);
+        const activeInteraction = clickedControl?.interaction;
+        const isSplitUnavailable =
+            activeInteraction === InteractionType.SPLIT_LINE &&
+            (mapWorkingLayer === REPORTS_LAYER_TYPE ||
+                currentCommunityLayer?.role === CommunityLayerRoleType.VISU ||
+                currentCommunityLayer?.geoservice.featureType !== GeoserviceFeatureTypeProp.LINE);
+
+        if (activeInteraction !== InteractionType.ADD_OBJECT && !isSplitUnavailable) return;
+
+        if (isSplitUnavailable) {
+            lastPointedFeat?.unset(FEATURE_TYPE_SELECTED_PROPERTY);
+            lastPointedFeat = null;
+        }
+        if (map && activeInteraction) {
+            removeInteractionFromMap(activeInteraction, map);
         }
         setClickedControl(null);
-    }, [mapWorkingLayer, clickedControl, map, setClickedControl]);
+    }, [mapWorkingLayer, clickedControl, currentCommunityLayer, map, setClickedControl]);
 
     const handleSelectInteraction = useCallback(
         (e: SelectEvent) => {
@@ -235,12 +253,21 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             const features = e.selected;
             const feat = features[0];
             if (!feat) return;
+
+            // Several features under the pointer: let the user choose the one to delete (see ClickableFeaturesModal)
+            const clickedCoordinate = e.mapBrowserEvent ? map?.getEventCoordinate(e.mapBrowserEvent.originalEvent as MouseEvent) : undefined;
+            const overlappingFeatures = clickedCoordinate ? getSourceFeaturesAtCoordinate(map, clickableLayer, clickedCoordinate) : [];
+            if (overlappingFeatures.length > 1) {
+                setClickableFeatures(overlappingFeatures.includes(feat) ? overlappingFeatures : [feat, ...overlappingFeatures]);
+                return;
+            }
+
             if (currentMapWorkingSource && authoriseContribution(feat, ContributionType.DELETE, initialFeat)) {
                 saveContribution(feat, ContributionType.DELETE, initialFeat, mapWorkingLayer);
                 currentMapWorkingSource.removeFeature(feat);
             }
         },
-        [authoriseContribution, currentMapWorkingSource, selectInteraction, mapWorkingLayer, saveContribution]
+        [authoriseContribution, clickableLayer, currentMapWorkingSource, map, selectInteraction, mapWorkingLayer, saveContribution, setClickableFeatures]
     );
 
     const handleModifyInteraction = useCallback(
@@ -248,8 +275,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             setIsModifying(false);
             const shouldKeepSelectDisabled =
                 clickedControl?.interaction === InteractionType.MODIFY || clickedControl?.interaction === InteractionType.TRANSLATE_OBJECT;
-            const features = e.features.getArray();
-            const feat = features[0];
+            const features = e.features.getArray() as Feature[];
+            const feat = features[0] ? getEditedFeature(features[0]) : undefined;
             if (!feat || !initialFeat) {
                 initialFeat = null;
                 if (!shouldKeepSelectDisabled) {
@@ -281,6 +308,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             if (hasGeometryChanged) {
                 if (authoriseContribution(feat, ContributionType.MODIFY, initialFeat)) {
                     saveContribution(feat, ContributionType.MODIFY, initialFeat, mapWorkingLayer);
+                    void refreshAutomaticFields([feat]);
                 } else {
                     restoreFeature(feat, initialFeat);
                 }
@@ -299,19 +327,30 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
                 }
             }
         },
-        [authoriseContribution, currentCommunityLayer?.geoservice, mapWorkingLayer, saveContribution, setIsModifying, selectInteraction, clickedControl, map]
+        [
+            authoriseContribution,
+            currentCommunityLayer?.geoservice,
+            mapWorkingLayer,
+            saveContribution,
+            refreshAutomaticFields,
+            setIsModifying,
+            selectInteraction,
+            clickedControl,
+            map,
+        ]
     );
 
     const handleModifyInteractionStart = useCallback(
         (e: ModifyEvent) => {
             setIsModifying(true);
-            const features = e.features.getArray();
-            const feat = features[0];
+            const features = e.features.getArray() as Feature[];
+            const feat = features[0] ? getEditedFeature(features[0]) : undefined;
             if (!feat) {
                 setIsModifying(false);
                 return;
             }
             initialFeat = feat.clone();
+            initialFeat.unset(FEATURE_TYPE_EDITING_PROPERTY);
 
             if (clickedControl?.interaction === InteractionType.TRANSLATE_OBJECT) {
                 const dragPan = map
@@ -362,6 +401,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
                 feature.set(FEATURE_TYPE_PENDING_FORM_PROPERTY, true);
                 if (geometryNameColumn?.is3d) setFeatNewCoords(feature);
                 if (!authoriseContribution(feature, ContributionType.CREATE)) return;
+                // Selected right away (as the form does next) so the first WebGL rebuild already shows it selected
+                feature.set(FEATURE_TYPE_SELECTED_PROPERTY, true);
                 currentMapWorkingSource.addFeature(feature);
                 saveContribution(feature, ContributionType.CREATE, initialFeat, mapWorkingLayer);
                 setClickedMapFeature(feature);
@@ -386,6 +427,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             const geometryNameColumn = geoservice?.columns.find((col) => col.name === geoservice.geometryName);
 
             const pastedFeature = clipboardFeature.clone();
+            pastedFeature.unset(FEATURE_TYPE_EDITING_PROPERTY);
 
             const geometry = pastedFeature.getGeometry() as SimpleGeometry | undefined;
             if (geometry) {
@@ -503,12 +545,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
             const networkLayerNames = shortestPathNetworkLayerNames.length > 0 ? shortestPathNetworkLayerNames : [mapWorkingLayer];
 
-            const featuresAtPixel = map.getFeaturesAtPixel(e.pixel, {
-                layerFilter: (layer) => networkLayerNames.includes(layer.get("name")),
-                hitTolerance: POINTER_HIT_DETECTION_TOLERENCE,
-            });
-
-            const targetFeature = (featuresAtPixel?.[0] as Feature | undefined) ?? null;
+            const targetFeature = getNearestFeatureAtPixel(map, e.pixel, (layer) => networkLayerNames.includes(layer.get("name")))?.feature ?? null;
             if (!targetFeature) return;
 
             if (!shortestPathStartRef.current) {
@@ -653,13 +690,9 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
     const handleSplitLineInteractionPointer = useCallback(
         (e: MapBrowserEvent) => {
-            const features = map?.getFeaturesAtPixel(e.pixel, {
-                layerFilter: (layer) => layer.get("name") === mapWorkingLayer,
-                hitTolerance: POINTER_HIT_DETECTION_TOLERENCE,
-            });
+            const pointedFeat = getClosestSourceFeature(map, clickableLayer, e.coordinate);
 
-            if (features?.length) {
-                const pointedFeat = features[0] as Feature;
+            if (pointedFeat) {
                 if (pointedFeat !== lastPointedFeat) {
                     lastPointedFeat?.unset(FEATURE_TYPE_SELECTED_PROPERTY);
                     pointedFeat?.set(FEATURE_TYPE_SELECTED_PROPERTY, true);
@@ -670,43 +703,36 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
                 lastPointedFeat = null;
             }
         },
-        [map, mapWorkingLayer]
+        [map, clickableLayer]
     );
 
     const handleSplitLineInteractionEnd = useCallback(
         (e: MapBrowserEvent) => {
-            const features = map?.getFeaturesAtPixel(e.pixel, {
-                layerFilter: (layer) => layer.get("name") === mapWorkingLayer,
-                hitTolerance: 1,
-            });
+            const originalFeat = getClosestSourceFeature(map, clickableLayer, e.coordinate);
 
-            if (features?.length) {
-                const originalFeat = features[0] as Feature;
-                const initialFeat = originalFeat.clone();
+            if (originalFeat) {
                 const originalFeatGeometry = originalFeat.getGeometry() as GeometryFeatueParams;
+
+                // Only a line made of a single part can be split
+                const originalFeatGeometryCoords = getSingleLineCoordinates(originalFeatGeometry);
+                if (!originalFeatGeometryCoords || originalFeatGeometryCoords.length < 2) {
+                    if (isMultiPartGeometry(originalFeatGeometry)) addAlertMessage(StatusMessage.warning, t("multi_part_not_supported"), 3000);
+                    return;
+                }
+
+                const initialFeat = originalFeat.clone();
                 const createdFeat = originalFeat.clone();
                 const createdFeatGeometry = createdFeat.getGeometry() as GeometryFeatueParams;
 
-                const originalFeatGeometryCoords = originalFeatGeometry?.getCoordinates() as Coordinate[];
-                if (!originalFeatGeometryCoords) return;
-
-                const newCoords = originalFeatGeometry?.getClosestPoint(e.coordinate) as Coordinate;
-
-                let splitIntex = 0;
-                for (let i = 0; i < originalFeatGeometryCoords.length; i++) {
-                    const start = originalFeatGeometryCoords[i] as Coordinate;
-                    const end = originalFeatGeometryCoords[i + 1] as Coordinate;
-                    if (isPointOnSegment(start, end, newCoords)) {
-                        splitIntex = i;
-                        break;
-                    }
-                }
+                const { index: splitIntex, point: newCoords } = getClosestSegment(originalFeatGeometryCoords, e.coordinate);
 
                 const newCoordsOriginal = [...originalFeatGeometryCoords.slice(0, splitIntex + 1), newCoords];
                 const newCoordsCreated = [newCoords, ...originalFeatGeometryCoords.slice(splitIntex + 1)];
 
-                originalFeatGeometry?.setCoordinates(newCoordsOriginal);
-                createdFeatGeometry?.setCoordinates(newCoordsCreated);
+                // A single-part MultiLineString keeps its type
+                const isMultiLine = originalFeatGeometry instanceof MultiLineString;
+                originalFeatGeometry?.setCoordinates(isMultiLine ? [newCoordsOriginal] : newCoordsOriginal);
+                createdFeatGeometry?.setCoordinates(isMultiLine ? [newCoordsCreated] : newCoordsCreated);
 
                 const idName = currentCommunityLayer?.geoservice.idName;
                 if (idName) {
@@ -735,6 +761,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
                 saveContribution(createdFeat, ContributionType.CREATE, null, mapWorkingLayer);
 
                 setClickedMapFeature(createdFeat);
+                void refreshAutomaticFields([originalFeat]);
                 setClickedControl(null);
                 removeInteractionFromMap(InteractionType.SPLIT_LINE, map!);
             }
@@ -742,13 +769,17 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
         [
             map,
             mapWorkingLayer,
+            clickableLayer,
             clickableSource,
             currentCommunityLayer?.geoservice,
             getCreateContributions,
             authoriseContribution,
             saveContribution,
+            refreshAutomaticFields,
             setClickedMapFeature,
             setClickedControl,
+            addAlertMessage,
+            t,
         ]
     );
 
@@ -1012,7 +1043,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
             const mergedGeometry = mergeFeatureGeometries(featToKeep, featToDelete, featureType);
             if (!mergedGeometry) {
-                addAlertMessage(StatusMessage.warning, t("merge_not_adjacent"), 3000);
+                const hasMultiPart = isMultiPartGeometry(featToKeep.getGeometry()) || isMultiPartGeometry(featToDelete.getGeometry());
+                addAlertMessage(StatusMessage.warning, t(hasMultiPart ? "multi_part_not_supported" : "merge_not_adjacent"), 3000);
                 mergeFeatureAttributesModal.close();
                 return;
             }
@@ -1053,6 +1085,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             selectInteraction.getFeatures().push(featToKeep);
             setSelectedObjects([featToKeep]);
             setClickedMapFeature(featToKeep);
+            void refreshAutomaticFields([featToKeep]);
             setClickedControl(null);
             mergeFeatureAttributesModal.close();
         },
@@ -1064,6 +1097,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             selectInteraction,
             authoriseContribution,
             saveContribution,
+            refreshAutomaticFields,
             mapWorkingLayer,
             setSelectedObjects,
             setClickedMapFeature,

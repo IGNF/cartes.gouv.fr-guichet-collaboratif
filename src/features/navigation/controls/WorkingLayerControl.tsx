@@ -8,10 +8,12 @@ import Select from "@codegouvfr/react-dsfr/Select";
 import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import Tooltip from "@mui/material/Tooltip";
 import Fade from "@mui/material/Fade";
-import { CommunityLayerRoleType } from "@/constants/communities/types";
+import { CommunityLayerRoleType, StatusMessage } from "@/constants/communities/types";
+import MapOverlayPortal from "@/components/Layout/MapOverlayPortal";
+import { MapOverlaySlot } from "@/constants/navigation/mapOverlaySlots";
 
 const WorkingLayerControl = () => {
-    const { community, mapLayers, communityLayers } = useCommunityStore();
+    const { community, mapLayers, communityLayers, addAlertMessage } = useCommunityStore();
     const { map, mapSwitcher, mapWorkingLayer, showMapWorkingLayerSelect, setMapWorkingLayer, setShowMapWorkingLayerSelect } = useMapStore();
     const { localStorageData, setLocalStorage } = useLocalStorageStore();
     const { selectedObjects } = useContributionStore();
@@ -127,8 +129,11 @@ const WorkingLayerControl = () => {
                 setLocalStorage(community?.name, newLocalData);
             }
             setMapWorkingLayer(value);
+            if (useContributionStore.getState().contributions.length > 0) {
+                addAlertMessage(StatusMessage.warning, t("unsaved_contributions"), 5000);
+            }
         },
-        [community, localStorageData, setLocalStorage, setMapWorkingLayer]
+        [community, localStorageData, setLocalStorage, setMapWorkingLayer, addAlertMessage, t]
     );
 
     const handleWorkingLayerChange = useCallback(
@@ -162,24 +167,26 @@ const WorkingLayerControl = () => {
     if (!showMapWorkingLayerSelect) return null;
 
     return (
-        <Tooltip placement="left" arrow title={t("working_layer")} slots={{ transition: Fade }} enterDelay={0} leaveDelay={0}>
-            <div className="map-toolbar-bottom-select">
-                <Select
-                    label=""
-                    nativeSelectProps={{
-                        value: mapWorkingLayer,
-                        onChange: (e) => handleWorkingLayerChange(e.target.value),
-                    }}
-                >
-                    {workingLayers?.map((option, index) => (
-                        <option key={`working-layer-${index}`} value={option.value}>
-                            {option.label}
-                        </option>
-                    ))}
-                </Select>
-                <div className="separator"></div>
-            </div>
-        </Tooltip>
+        <MapOverlayPortal slot={MapOverlaySlot.WORKING_LAYER}>
+            <Tooltip placement="left" arrow title={t("working_layer")} slots={{ transition: Fade }} enterDelay={0} leaveDelay={0}>
+                <div className="map-toolbar-bottom-select">
+                    <Select
+                        label=""
+                        nativeSelectProps={{
+                            value: mapWorkingLayer,
+                            onChange: (e) => handleWorkingLayerChange(e.target.value),
+                        }}
+                    >
+                        {workingLayers?.map((option, index) => (
+                            <option key={`working-layer-${index}`} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </Select>
+                    <div className="separator"></div>
+                </div>
+            </Tooltip>
+        </MapOverlayPortal>
     );
 };
 

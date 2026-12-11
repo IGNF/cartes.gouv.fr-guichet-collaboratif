@@ -5,6 +5,7 @@ import { LineString, Polygon, Geometry } from "ol/geom";
 
 import { GeoserviceFeatureTypeProp } from "@/constants/communities/types";
 import { COORD_EPSILON } from "@/constants";
+import { getSingleLineCoordinates, getSinglePolygonCoordinates } from "@/constants/contributions/utils";
 
 const NODE_MATCH_MARGIN = COORD_EPSILON * 1000;
 
@@ -78,20 +79,22 @@ export function mergeLineCoordinates(coords1: Coordinate[], coords2: Coordinate[
 
 export function mergeFeatureGeometries(feat1: Feature, feat2: Feature, featureType: GeoserviceFeatureTypeProp): Geometry | null {
     if (featureType === GeoserviceFeatureTypeProp.LINE) {
-        const geom1 = feat1.getGeometry() as LineString;
-        const geom2 = feat2.getGeometry() as LineString;
-        if (!geom1 || !geom2) return null;
+        // Genuinely multi-part geometries are not merged
+        const coords1 = getSingleLineCoordinates(feat1.getGeometry());
+        const coords2 = getSingleLineCoordinates(feat2.getGeometry());
+        if (!coords1 || !coords2) return null;
 
-        const merged = mergeLineCoordinates(geom1.getCoordinates(), geom2.getCoordinates());
+        const merged = mergeLineCoordinates(coords1, coords2);
         return merged ? new LineString(merged) : null;
     }
 
     if (featureType === GeoserviceFeatureTypeProp.POLYGON) {
-        const geom1 = feat1.getGeometry() as Polygon;
-        const geom2 = feat2.getGeometry() as Polygon;
-        if (!geom1 || !geom2) return null;
+        // Genuinely multi-part geometries are not merged
+        const coords1 = getSinglePolygonCoordinates(feat1.getGeometry());
+        const coords2 = getSinglePolygonCoordinates(feat2.getGeometry());
+        if (!coords1 || !coords2) return null;
 
-        const merged = mergePolygonCoordinates(geom1.getCoordinates(), geom2.getCoordinates());
+        const merged = mergePolygonCoordinates(coords1, coords2);
         return merged ? new Polygon(merged) : null;
     }
 

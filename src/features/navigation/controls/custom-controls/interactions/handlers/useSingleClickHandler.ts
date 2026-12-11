@@ -9,10 +9,13 @@ import { FEATURE_TYPE_GEOSERVICE_PROPERTY } from "@/constants";
 import { CommunityGeoservice, CustomControlItem, InteractionType } from "@/constants/communities/types";
 import { getClickedMapReport, getReportSketchFeatures, REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
 import { getWMSFeatureInfo, getWMTSFeatureInfo } from "@/api/featureTypesData";
+import { getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
 import { Map } from "ol";
 import { CommunityReport } from "@/constants/reports/types";
+import { isDrawingClickToolActive } from "@/constants/utils";
 import { useContributionStore } from "@/store/useContributionStore";
 import { useModalStore } from "@/store/useModalStore";
+import useSketchDiscardGuard from "@/hooks/reports/useSketchDiscardGuard";
 
 interface UseSingleClickHandlerProps {
     map: Map | null;
@@ -59,6 +62,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
 
     const { selectedObjects } = useContributionStore();
     const { confirmMultipleDeselectionModal } = useModalStore();
+    const guardSketchDiscard = useSketchDiscardGuard();
     const pendingSingleClickEvent = useRef<MapBrowserEvent | null>(null);
 
     const handleSingleClick = useCallback(
@@ -136,14 +140,20 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
             }
 
             const features: { feature: Feature; zIndex: number }[] = [];
+            const clusterReportFeatures: { feature: Feature; zIndex: number }[] = [];
+            let clusterHandled = false;
             const activeInteraction = map
                 ?.getInteractions()
                 .getArray()
                 .find((i) => i.get("type") !== undefined);
 
             if (activeInteraction) return;
+            if (mapWorkingLayer === REPORTS_LAYER_TYPE && isDrawingClickToolActive(map)) return;
 
-            const featuresAtPixel = map?.getFeaturesAtPixel(evt.pixel);
+            // Working layer : same nearest-feature lookup (and tolerance) as hover
+            const nearestHit =
+                mapWorkingLayer === REPORTS_LAYER_TYPE ? undefined : getNearestFeatureAtPixel(map, evt.pixel, (layer) => layer.get("name") === mapWorkingLayer);
+            const featuresAtPixel = mapWorkingLayer === REPORTS_LAYER_TYPE ? map?.getFeaturesAtPixel(evt.pixel) : nearestHit ? [nearestHit.feature] : [];
             if (!featuresAtPixel?.length) {
                 if (selectedObjects.length > 1) {
                     pendingSingleClickEvent.current = evt;
@@ -158,6 +168,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                 if (clickedFeature.get(FEATURE_TYPE_GEOSERVICE_PROPERTY)?.layer !== mapWorkingLayer && mapWorkingLayer !== REPORTS_LAYER_TYPE) return;
 
                 if (mapWorkingLayer === REPORTS_LAYER_TYPE && clickedFeature.get("features")) {
+                    if (clickedFeature.get("features").length > 1) clusterHandled = true;
                     const featureStyle = clickedFeature.getStyle();
 
                     const isPopOut = Array.isArray(featureStyle) && featureStyle.length > 1;
@@ -168,7 +179,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                             map,
                             pixel: evt.pixel,
                             clusterSource: reportClusterSource,
-                            features,
+                            features: clusterReportFeatures,
                             handleCloseDrawer,
                         });
                         return;
@@ -183,7 +194,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                         map,
                         pixel: evt.pixel,
                         clusterSource: reportClusterSource,
-                        features,
+                        features: clusterReportFeatures,
                         handleCloseDrawer,
                     });
                 } else {
@@ -196,20 +207,28 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
                 }
             });
 
-            const topFeature = features[0];
+            const topFeature = clusterReportFeatures[0] ?? (clusterHandled ? undefined : features[0]);
             if (topFeature) {
                 if (mapWorkingLayer === REPORTS_LAYER_TYPE) {
-                    if (selectedReport) {
-                        const reportFeatures = reportClusterSource.getFeatures().filter((f) => f.get("reportData")?.id === selectedReport.id);
-                        reportClusterSource.removeFeatures(reportFeatures?.filter((f) => !f.get("main")));
-                    }
-                    const report = topFeature.feature.get("reportData");
-                    if (report) {
-                        const selectedReportFeatures = getReportSketchFeatures(report);
-                        reportClusterSource?.addFeatures(selectedReportFeatures);
-                        setSelectedFeatures([topFeature.feature, ...selectedReportFeatures]);
-                        setSelectedReport(report);
-                    }
+                    // A click on the open report or its sketch must not reload it over the current edits
+                    const clickedReport = topFeature.feature.get("reportData");
+                    if (clickedReport && clickedReport.id === selectedReport?.id && selectedFeatures.length > 0) return;
+
+                    const switchReport = () => {
+                        if (selectedReport) {
+                            const reportFeatures = reportClusterSource.getFeatures().filter((f) => f.get("reportData")?.id === selectedReport.id);
+                            reportClusterSource.removeFeatures(reportFeatures?.filter((f) => !f.get("main")));
+                        }
+                        const report = topFeature.feature.get("reportData");
+                        if (report) {
+                            const selectedReportFeatures = getReportSketchFeatures(report);
+                            reportClusterSource?.addFeatures(selectedReportFeatures);
+                            setSelectedFeatures([topFeature.feature, ...selectedReportFeatures]);
+                            setSelectedReport(report);
+                        }
+                    };
+
+                    guardSketchDiscard(switchReport);
                 } else {
                     if (features.length > 1) {
                         setClickableFeatures(features.map((f) => f.feature));
@@ -240,6 +259,7 @@ export const useSingleClickHandler = (props: UseSingleClickHandlerProps) => {
             clearHoverState,
             selectedObjects,
             confirmMultipleDeselectionModal,
+            guardSketchDiscard,
         ]
     );
 

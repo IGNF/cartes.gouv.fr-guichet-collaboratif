@@ -6,13 +6,15 @@ import imgTest from "../img/reports/punaise_test.png";
 import { fromLonLat } from "ol/proj";
 import { AlertMessageType, CommunityGeoservice, CommunityTheme, FeatureTypeSelectedStyle, FeatureTypeStyle } from "./communities/types";
 import Feature from "ol/Feature";
-import { Map } from "ol";
+import { Collection, Map } from "ol";
 import { Control } from "ol/control";
 import Draw from "ol/interaction/Draw";
+import Modify from "ol/interaction/Modify";
 import { CommunityReport, GeometryFeatueParams, PostThemeReport, ReportTheme, SketchFeatureType, SketchObject, Severity } from "./reports/types";
 import { Fill, Icon, Stroke, Style, Text } from "ol/style";
 import { Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon } from "ol/geom";
 import Layer from "ol/layer/Layer";
+import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import WKT from "ol/format/WKT";
 import { Coordinate } from "ol/coordinate";
@@ -32,7 +34,7 @@ import { getReportSketchFeatures, REPORTS_LAYER_TYPE } from "./reports/utils";
 import { ComparatorFunc, simpleComparators } from "./mongo_parser";
 import getWellKnownNames from "./wellKnownNames";
 import addProjectionsToProj4 from "./projectionsToDefine";
-import { FEATURE_TYPE_DATA_PROPERTY, SOURCE_PENDING_SWAP_PROPERTY, SOURCE_REVISION_PROPERTY } from ".";
+import { FEATURE_TYPE_DATA_PROPERTY, SKETCH_ATTRIBUTES_PROPERTY, SOURCE_PENDING_SWAP_PROPERTY, SOURCE_REVISION_PROPERTY } from ".";
 import { POLYGON_LINE_COLOR, FILL_COLOR, POINT_COLOR } from "./colors";
 
 const wktFormat = new WKT();
@@ -75,7 +77,20 @@ export const otherMarkers = markersStyles.map((style) => {
 });
 
 type DrawingMarker = typeof mainMarker;
-type DrawingControlLike = Control & { options: { markersList: DrawingMarker[] }; interactionCurrent?: unknown };
+type DrawingDefaultStyles = {
+    strokeColor?: string;
+    strokeWidth?: number;
+    polyStrokeColor?: string;
+    polyStrokeWidth?: number;
+    polyFillColor?: string;
+    polyFillOpacity?: number;
+};
+type DrawingControlLike = Control & {
+    options: { markersList: DrawingMarker[]; defaultStyles?: DrawingDefaultStyles; layerDescription?: { title?: string; description?: string } };
+    interactionCurrent?: unknown;
+    getLayer?: () => VectorLayer | null | undefined;
+    setLayer?: (layer: VectorLayer) => void;
+};
 
 const getDrawingControl = (map: Map | null | undefined) =>
     map
@@ -83,7 +98,53 @@ const getDrawingControl = (map: Map | null | undefined) =>
         .getArray()
         .find((control): control is DrawingControlLike => "layer" in control && Array.isArray((control as Partial<DrawingControlLike>).options?.markersList));
 
-const getSketchPointStyle = () =>
+// True while a geopf Drawing tool that handles map clicks itself is active (creation, text, style, remove).
+// Geometry edition (Modify) is left out: it is switched on as soon as a report is shown.
+export const isDrawingClickToolActive = (map: Map | null | undefined) => {
+    const interaction = getDrawingControl(map)?.interactionCurrent;
+    return !!interaction && !(interaction instanceof Modify);
+};
+
+export const ensureDrawingLayer = (map: Map | null | undefined): VectorSource | null => {
+    const drawingControl = getDrawingControl(map);
+    if (!drawingControl?.getLayer || !drawingControl.setLayer) return null;
+
+    let layer = drawingControl.getLayer();
+    if (!layer) {
+        const newLayer: VectorLayer & { gpResultLayerId?: string } = new VectorLayer({
+            source: new VectorSource({ features: new Collection<Feature>() }),
+            properties: {
+                title: drawingControl.options.layerDescription?.title,
+                description: drawingControl.options.layerDescription?.description,
+            },
+        });
+        newLayer.gpResultLayerId = "drawing";
+        drawingControl.setLayer(newLayer);
+        layer = drawingControl.getLayer();
+    }
+
+    return layer?.getSource() ?? null;
+};
+
+export const getDrawingSketchStyles = (map: Map | null | undefined) => {
+    const defaultStyles = getDrawingControl(map)?.options.defaultStyles ?? {};
+    return {
+        strokeColor: defaultStyles.strokeColor ?? POLYGON_LINE_COLOR,
+        strokeWidth: defaultStyles.strokeWidth ?? 2,
+        polyStrokeColor: defaultStyles.polyStrokeColor ?? POLYGON_LINE_COLOR,
+        polyStrokeWidth: defaultStyles.polyStrokeWidth ?? 2,
+        polyFillColor: defaultStyles.polyFillColor
+            ? parseApiColor(`${defaultStyles.polyFillColor};${defaultStyles.polyFillOpacity ?? 1}`, FILL_COLOR)
+            : FILL_COLOR,
+    };
+};
+
+export const getReportMainPointStyle = () =>
+    new Style({
+        image: new Icon({ src: mainMarker.src, anchor: mainMarker.anchor, scale: mainMarker.scale }),
+    });
+
+export const getSketchPointStyle = () =>
     new Style({
         image: new Icon({ src: otherMarkers[0].src, anchor: otherMarkers[0].anchor, scale: otherMarkers[0].scale }),
         zIndex: 1,
@@ -438,6 +499,12 @@ export const getFeatureDiam = (feature: Feature) => {
     return diam;
 };
 
+const setSketchAttributes = (feature: Feature, attributes: SketchObject["attributes"], ignoredKeys: string[] = []) => {
+    if (!attributes || Array.isArray(attributes)) return;
+    const entries = Object.entries(attributes).filter(([key, value]) => !ignoredKeys.includes(key) && typeof value === "string");
+    if (entries.length) feature.set(SKETCH_ATTRIBUTES_PROPERTY, Object.fromEntries(entries));
+};
+
 export const getFeaturePoint = (report: CommunityReport, featData: SketchObject, main: boolean = false) => {
     const lonLat = getLonLatFromPoint(featData.geometry) as Coordinate;
     const feature = new Feature({
@@ -457,15 +524,17 @@ export const getFeaturePoint = (report: CommunityReport, featData: SketchObject,
     if (featData.attributes) {
         const { nom, nature } = featData.attributes;
         if (nom) {
+            // geopf Drawing only treats a point as a text when it has a `name`; same placement as its text tool.
+            feature.set("name", nom);
             style = new Style({
                 text: new Text({
-                    offsetY: -15,
-                    fill: new Fill({ color: featData.style?.backcolor ?? FILL_COLOR }),
-                    text: featData.attributes.nom,
+                    textAlign: "left",
                     font: "16px sans",
+                    fill: new Fill({ color: parseApiColor(featData.style?.backcolor, FILL_COLOR) }),
+                    text: featData.attributes.nom,
                     stroke: new Stroke({
-                        width: featData.style?.diam,
-                        color: featData.style?.frontcolor ?? POINT_COLOR,
+                        width: featData.style?.diam ?? 3,
+                        color: parseApiColor(featData.style?.frontcolor, POINT_COLOR),
                     }),
                 }),
                 zIndex: 1,
@@ -485,6 +554,9 @@ export const getFeaturePoint = (report: CommunityReport, featData: SketchObject,
     }
 
     feature.setStyle(style);
+    // "nom" / "nature" are already carried by the style when they were used to build it
+    const usedForStyle = style.getText() ? ["nom"] : markersStyles.some((m) => m.name === featData.attributes?.nature) ? ["nature"] : [];
+    setSketchAttributes(feature, featData.attributes, usedForStyle);
 
     return feature;
 };
@@ -509,6 +581,7 @@ export const getFeaturePolygon = (report: CommunityReport, featData: SketchObjec
             zIndex: 1,
         })
     );
+    setSketchAttributes(feature, featData.attributes);
     return feature;
 };
 
@@ -529,6 +602,7 @@ export const getFeatureLine = (report: CommunityReport, featData: SketchObject) 
             zIndex: 1,
         })
     );
+    setSketchAttributes(feature, featData.attributes);
     return feature;
 };
 
@@ -752,3 +826,5 @@ export const escapeCsvValue = (value: unknown): string => {
 
     return str;
 };
+
+export const toNumber = (value: number | string | null | undefined): number => (typeof value === "string" ? parseFloat(value) : (value as number));

@@ -16,7 +16,7 @@ export const getRawWellKnownNames = (newStyle: FeatureTypeStyleItem): FlatStyle 
     switch (newStyle?.type) {
         case "circle":
             return {
-                "circle-radius": newStyle?.pointRadius,
+                "circle-radius": newStyle?.pointRadius ?? 6,
                 "circle-stroke-width": newStyle.strokeWidth,
                 "circle-stroke-color": newStyle.strokeColor,
                 "circle-fill-color": newStyle.fillColor,

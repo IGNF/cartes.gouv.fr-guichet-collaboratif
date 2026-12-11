@@ -2,6 +2,7 @@ import type { Translations } from "../types";
 import { AppHeaderEnTranslations } from "@/components/Layout/locale/AppHeader.locale";
 import { HeaderMenusEnTranslations } from "@/components/Layout/Header/locale/HeaderMenus.locale";
 import { BetaBadgeEnTranslations } from "@/components/Layout/MapCommunity/locale/BetaBadge.locale";
+import { FeedbackLinkEnTranslations } from "@/components/Layout/MapCommunity/locale/FeedbackLink.locale";
 import { CommunityTitleEnTranslations } from "@/components/Layout/MapCommunity/locale/CommunityTitle.locale";
 import { CommunityToolbarEnTranslations } from "@/components/Layout/MapCommunity/locale/CommunityToolbar.locale";
 import { AppFooterEnTranslations } from "@/components/Layout/locale/AppFooter.locale";
@@ -10,6 +11,7 @@ import { CarteEnTranslations } from "@/pages/locale/Carte.locale";
 import { GetReportsLayerEnTranslations } from "@/features/navigation/layers/locale/GetReportsLayer.locale";
 import { AttachmentListEnTranslations } from "@/features/reports/forms/locale/AttachmentList.locale";
 import { ConfirmCancelModalEnTranslations } from "@/features/reports/forms/locale/ConfirmCancelModal.locale";
+import { ConfirmDiscardSketchModalEnTranslations } from "@/features/reports/forms/locale/ConfirmDiscardSketchModal.locale";
 import { ConfirmDeleteReportModalEnTranslations } from "@/features/reports/forms/locale/ConfirmDeleteReportModal.locale";
 import { ShareReportModalEnTranslations } from "@/features/reports/locale/ShareReportModal.locale";
 import { TableReportDrawerEnTranslations } from "@/features/reports/locale/TableReportDrawer.locale";
@@ -44,6 +46,7 @@ import { CatalogControlEnTranslations } from "@/features/navigation/controls/loc
 import { useGetMapControlsEnTranslations } from "@/features/navigation/controls/locale/useGetMapControls.locale";
 import { useReportToolsEnTranslations } from "@/hooks/reports/locale/useReportTools.locale";
 import { useDeleteReportEnTranslations } from "@/hooks/reports/locale/useDeleteReport.locale";
+import { ConfirmFarReportModalEnTranslations } from "@/features/reports/locale/ConfirmFarReportModal.locale";
 import { FeatureTypeLayerLegendsEnTranslations } from "@/features/navigation/layers/legends/locale/FeatureTypeLayerLegends.locale";
 import { ShowFeatureTypeFormEnTranslations } from "@/features/working-layer/forms/locale/ShowFeatureTypeForm.locale";
 import { EditFeatureTypeFormEnTranslations } from "@/features/working-layer/forms/locale/EditFeatureTypeForm.locale";
@@ -80,6 +83,7 @@ export const translations: Translations<"en"> = {
     AppHeader: AppHeaderEnTranslations,
     HeaderMenus: HeaderMenusEnTranslations,
     BetaBadge: BetaBadgeEnTranslations,
+    FeedbackLink: FeedbackLinkEnTranslations,
     CommunityTitle: CommunityTitleEnTranslations,
     CommunityToolbar: CommunityToolbarEnTranslations,
     DrawerComponent: DrawerComponentEnTranslations,
@@ -90,6 +94,7 @@ export const translations: Translations<"en"> = {
     GetReportsLayer: GetReportsLayerEnTranslations,
     AttachmentList: AttachmentListEnTranslations,
     ConfirmCancelModal: ConfirmCancelModalEnTranslations,
+    ConfirmDiscardSketchModal: ConfirmDiscardSketchModalEnTranslations,
     ConfirmDeleteReportModal: ConfirmDeleteReportModalEnTranslations,
     ShareReportModal: ShareReportModalEnTranslations,
     TableReportDrawer: TableReportDrawerEnTranslations,
@@ -121,6 +126,7 @@ export const translations: Translations<"en"> = {
     useGetMapControls: useGetMapControlsEnTranslations,
     useReportTools: useReportToolsEnTranslations,
     useDeleteReport: useDeleteReportEnTranslations,
+    ConfirmFarReportModal: ConfirmFarReportModalEnTranslations,
     FeatureTypeLayerLegends: FeatureTypeLayerLegendsEnTranslations,
     ShowFeatureTypeForm: ShowFeatureTypeFormEnTranslations,
     EditFeatureTypeForm: EditFeatureTypeFormEnTranslations,

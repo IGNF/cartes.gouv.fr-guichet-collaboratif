@@ -21,6 +21,8 @@ interface ModalState {
     mergeFeatureAttributesModal: ReturnType<typeof createModal>;
     documentModal: ReturnType<typeof createModal>;
     confirmDeleteAttachmentModal: ReturnType<typeof createModal>;
+    confirmFarReportModal: ReturnType<typeof createModal>;
+    confirmDiscardSketchModal: ReturnType<typeof createModal>;
 }
 
 const modalConfigs = [
@@ -44,6 +46,8 @@ const modalConfigs = [
     { key: "mergeFeatureAttributesModal", id: "merge-feature-attributes-modal" },
     { key: "documentModal", id: "document-modal" },
     { key: "confirmDeleteAttachmentModal", id: "confirm-delete-attachment-modal" },
+    { key: "confirmFarReportModal", id: "confirm-far-report-modal" },
+    { key: "confirmDiscardSketchModal", id: "confirm-discard-sketch-modal" },
 ];
 
 const modals = modalConfigs.reduce((acc, { key, id }) => {

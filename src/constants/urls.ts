@@ -20,6 +20,14 @@ export const GEOSERVICES_API_URL = API_URL + "/geoservices";
 export const DATABASE_API_URL = API_URL + "/databases";
 export const GRIDS_API_URL = API_URL + "/grids";
 
+// Geopf links
+
+export const GEOPF_URL = "https://data.geopf.fr";
+export const GEOPF_GEOCODING_COMPLETION_URL = GEOPF_URL + "/geocodage/completion";
+export const GEOPF_GEOCODING_REVERSE_URL = GEOPF_URL + "/geocodage/reverse";
+export const GEOPF_WFS_URL = GEOPF_URL + "/wfs/ows";
+export const GEOPF_ALTIMETRY_URL = GEOPF_URL + "/altimetrie/1.0/calcul/alti/rest/elevation.json";
+
 export const REPORTS_API_URL = API_URL + "/reports";
 export const REPORTS_WFS_API_URL = API_URL + "/reports/wfs";
 
@@ -52,3 +60,7 @@ export const PERSONAL_DATA_URL = BASE_URL + "/donnees-personnelles";
 
 // Analytics
 export const MATOMO_URL = "https://matomo.ign.fr/";
+
+// Feedback
+export const FEEDBACK_FORM_URL =
+    "https://analytics-eu.clickdimensions.com/ignfr-agj1s/pages/p1m65em2efge6nztjxgtq.html?PageId=e53a53a736e3f11184ea7ced8d783e4d";

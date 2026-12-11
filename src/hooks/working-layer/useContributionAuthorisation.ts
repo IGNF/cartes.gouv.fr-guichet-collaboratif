@@ -53,9 +53,15 @@ export function useFeatureAuthorisation() {
             const geometry = geometryToCheck.clone().transform(mapProjection, "EPSG:4326") as Geometry;
             const geometryExtent = geometry.getExtent();
             const geometryGeoJSON = geoJSONFormat.writeGeometryObject(geometry) as GeoJSONGeometry;
-            for (const grid of parsedGrids) {
-                if (!intersects(geometryExtent, grid.data.extent)) continue;
-                if (booleanIntersects(geometryGeoJSON, grid.geometry)) return true;
+            // An invalid geometry (unclosed ring...) makes turf throw: it is then not authorised,
+            // rather than crashing the render
+            try {
+                for (const grid of parsedGrids) {
+                    if (!intersects(geometryExtent, grid.data.extent)) continue;
+                    if (booleanIntersects(geometryGeoJSON, grid.geometry)) return true;
+                }
+            } catch {
+                return false;
             }
             return false;
         },

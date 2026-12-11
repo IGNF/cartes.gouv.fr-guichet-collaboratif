@@ -1,16 +1,22 @@
 import { useCommunityStore, useMapStore } from "@/store";
-import { editingGeometryStyle, editingVerticesStyle } from "@/constants/styles";
+import { getDrawSketchStyle, getEditingOverlayStyle, isDefaultLayerStyle } from "@/constants/styles";
+import { onceLayerRendered } from "@/constants/navigation/layerRender";
+import { EDITING_ORIGINAL_FEATURE_PROPERTY, FEATURE_TYPE_EDITING_PROPERTY, POINTER_HIT_DETECTION_TOLERENCE } from "@/constants";
+import { getEditedFeature } from "@/constants/contributions/utils";
 import { InteractionType } from "@/constants/communities/types";
+import { getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
 import { Collection, Feature } from "ol";
 import { platformModifierKeyOnly, click, shiftKeyOnly } from "ol/events/condition";
 import { Draw, Modify, Select, Snap, Translate, DragBox } from "ol/interaction";
+import { DrawEvent } from "ol/interaction/Draw";
+import { ModifyEvent } from "ol/interaction/Modify";
 import VectorLayer from "ol/layer/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
 import VectorSource from "ol/source/Vector";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 const useGetInteractions = () => {
-    const { map, mapWorkingLayer, clickedMapFeature, clickedControl } = useMapStore();
+    const { map, mapWorkingLayer, clickedMapFeature, clickedControl, featureTypeSelectedStyle } = useMapStore();
     const { communityLayers } = useCommunityStore();
 
     const clickableLayer = map
@@ -48,7 +54,12 @@ const useGetInteractions = () => {
     const selectInteraction = useMemo(
         () =>
             new Select({
-                condition: click,
+                condition: (evt) => {
+                    if (!click(evt)) return false;
+                    const hit = getNearestFeatureAtPixel(evt.map, evt.pixel, (layer) => layer.getSource() === clickableSource);
+                    if (hit) evt.pixel = hit.pixel;
+                    return true;
+                },
                 toggleCondition: platformModifierKeyOnly,
                 addCondition: platformModifierKeyOnly,
                 removeCondition: platformModifierKeyOnly,
@@ -66,53 +77,109 @@ const useGetInteractions = () => {
 
     const modifyFeatures = useMemo(() => selectInteraction.getFeatures(), [selectInteraction]);
 
+    const editingFeatures = useMemo(() => new Collection<Feature>(), []);
+
     const editingLayer = useMemo(() => {
         const layer = new VectorLayer({
-            source: new VectorSource({ wrapX: false }),
-            style: editingVerticesStyle,
+            source: new VectorSource({ features: editingFeatures, wrapX: false }),
+            updateWhileAnimating: true,
+            updateWhileInteracting: true,
         });
         layer.setZIndex(1000);
         layer.set("name", "editing-geometry-overlay");
         return layer;
-    }, []);
+    }, [editingFeatures]);
+
+    // Bridges a just-drawn feature until the working layer (WebGL, asynchronous) displays it
+    const drawnFeatures = useMemo(() => new Collection<Feature>(), []);
+
+    const drawnLayer = useMemo(() => {
+        const layer = new VectorLayer({
+            source: new VectorSource({ features: drawnFeatures, wrapX: false }),
+            updateWhileAnimating: true,
+            updateWhileInteracting: true,
+        });
+        layer.setZIndex(1000);
+        layer.set("name", "drawn-geometry-overlay");
+        return layer;
+    }, [drawnFeatures]);
+
+    const isDefaultStyle = isDefaultLayerStyle(currentCommunityLayer?.geoservice, featureTypeSelectedStyle);
+
+    // Only the latest overlay hand-over (show / hide editing proxies) may run
+    const cancelEditingHandoverRef = useRef<() => void>(undefined);
+    const handOverEditingOverlay = useCallback(
+        (apply: () => void) => {
+            cancelEditingHandoverRef.current?.();
+            cancelEditingHandoverRef.current = onceLayerRendered(clickableLayer, apply);
+        },
+        [clickableLayer]
+    );
 
     useEffect(() => {
         if (!map || clickedControl?.interaction !== InteractionType.MODIFY) return;
 
-        const editingSource = editingLayer.getSource();
-        let trackedFeatures: Feature[] = [];
+        const proxies = new Map<Feature, Feature>();
 
-        const syncEditingSource = () => {
-            editingSource?.clear();
-            editingSource?.addFeatures(trackedFeatures.map((feature) => feature.clone()));
+        // Keep the original features in case of refused modifications (outside bbox for exemple)
+        const onOriginalChange = (e: { target: unknown }) => {
+            const original = e.target as Feature;
+            proxies.get(original)?.setGeometry(original.getGeometry()?.clone());
+            original.set(FEATURE_TYPE_EDITING_PROPERTY, 1);
         };
 
-        const syncTrackedFeatures = () => {
-            trackedFeatures.forEach((feature) => feature.un("change", syncEditingSource));
-            trackedFeatures = modifyFeatures
-                .getArray()
-                .filter((feature) => ["LineString", "MultiLineString", "Polygon", "MultiPolygon"].includes(feature.getGeometry()?.getType() ?? ""));
-            trackedFeatures.forEach((feature) => feature.on("change", syncEditingSource));
-            syncEditingSource();
+        const releaseOriginals = () => {
+            proxies.forEach((_, original) => {
+                original.un("change", onOriginalChange);
+                original.unset(FEATURE_TYPE_EDITING_PROPERTY);
+            });
+            proxies.clear();
         };
 
-        syncTrackedFeatures();
-        modifyFeatures.on(["add", "remove"], syncTrackedFeatures);
-        map.addLayer(editingLayer);
+        const syncProxies = () => {
+            releaseOriginals();
+            const newProxies = modifyFeatures.getArray().map((original) => {
+                const proxy = new Feature(original.getGeometry()?.clone());
+                proxy.set(EDITING_ORIGINAL_FEATURE_PROPERTY, original);
+                proxies.set(original, proxy);
+                original.set(FEATURE_TYPE_EDITING_PROPERTY, 1);
+                original.on("change", onOriginalChange);
+                return proxy;
+            });
+            // Swap the proxies once the working layer has hidden the new originals and shown the released ones
+            handOverEditingOverlay(() => {
+                editingFeatures.clear();
+                editingFeatures.extend(newProxies);
+            });
+        };
+
+        syncProxies();
+        modifyFeatures.on(["add", "remove"], syncProxies);
+        // Unmanaged layer: not listed in the layer switcher
+        editingLayer.setMap(map);
 
         return () => {
-            modifyFeatures.un(["add", "remove"], syncTrackedFeatures);
-            trackedFeatures.forEach((feature) => feature.un("change", syncEditingSource));
-            map.removeLayer(editingLayer);
-            editingSource?.clear();
+            modifyFeatures.un(["add", "remove"], syncProxies);
+            releaseOriginals();
+            // Keep the proxies until the working layer shows the originals again
+            handOverEditingOverlay(() => {
+                editingFeatures.clear();
+                editingLayer.setMap(null);
+            });
         };
-    }, [clickedControl?.interaction, editingLayer, map, modifyFeatures]);
+    }, [clickedControl?.interaction, editingFeatures, editingLayer, handOverEditingOverlay, map, modifyFeatures]);
 
     const modifyInteraction = useMemo(() => {
-        const modify = new Modify({ features: modifyFeatures });
+        const modify = new Modify({ features: editingFeatures });
         modify.set("disablesTooltip", true);
+        modify.on("modifyend", (e: ModifyEvent) => {
+            e.features.forEach((proxy) => {
+                const original = getEditedFeature(proxy as Feature);
+                if (original !== proxy) original.setGeometry((proxy as Feature).getGeometry()?.clone());
+            });
+        });
         return modify;
-    }, [modifyFeatures]);
+    }, [editingFeatures]);
 
     const isEventInsideMapViewport = useMemo(
         () => (evt: { originalEvent?: Event }) => {
@@ -136,7 +203,6 @@ const useGetInteractions = () => {
             type: "LineString",
             condition: isEventInsideMapViewport,
             freehandCondition: () => false,
-            style: editingGeometryStyle,
         });
         draw.set("disablesTooltip", true);
         return draw;
@@ -147,11 +213,46 @@ const useGetInteractions = () => {
             type: "Polygon",
             condition: isEventInsideMapViewport,
             freehandCondition: () => false,
-            style: editingGeometryStyle,
         });
         draw.set("disablesTooltip", true);
         return draw;
     }, [isEventInsideMapViewport]);
+
+    useEffect(() => {
+        editingLayer.setStyle(getEditingOverlayStyle(isDefaultStyle));
+        drawnLayer.setStyle(getEditingOverlayStyle(isDefaultStyle, false));
+        drawLineInteraction.getOverlay().setStyle(getDrawSketchStyle(isDefaultStyle, "LineString"));
+        drawPolygonInteraction.getOverlay().setStyle(getDrawSketchStyle(isDefaultStyle, "Polygon"));
+    }, [drawLineInteraction, drawPolygonInteraction, drawnLayer, editingLayer, isDefaultStyle]);
+
+    useEffect(() => {
+        if (!map) return;
+
+        // Draw drops its sketch at drawend: show a copy until the working layer displays the feature
+        const onDrawEnd = (e: DrawEvent) => {
+            const geometry = e.feature.getGeometry();
+            if (!geometry) return;
+            const copy = new Feature(geometry.clone());
+            drawnFeatures.push(copy);
+            const cancel = onceLayerRendered(clickableLayer, () => drawnFeatures.remove(copy));
+            // drawend listeners have all run by now: drop the copy if the feature was refused
+            queueMicrotask(() => {
+                if (clickableSource?.hasFeature(e.feature)) return;
+                cancel();
+                drawnFeatures.remove(copy);
+            });
+        };
+
+        const draws = [drawLineInteraction, drawPolygonInteraction];
+        draws.forEach((draw) => draw.on("drawend", onDrawEnd));
+        drawnLayer.setMap(map);
+
+        return () => {
+            draws.forEach((draw) => draw.un("drawend", onDrawEnd));
+            drawnLayer.setMap(null);
+            drawnFeatures.clear();
+        };
+    }, [clickableLayer, clickableSource, drawLineInteraction, drawPolygonInteraction, drawnFeatures, drawnLayer, map]);
 
     const translateFeatures = useMemo(() => new Collection<Feature>(clickedMapFeature ? [clickedMapFeature] : []), [clickedMapFeature]);
 
@@ -163,9 +264,9 @@ const useGetInteractions = () => {
 
     const splitInteraction = useMemo(() => {
         const split = new Modify({
-            features: new Collection(clickableSource?.getFeatures() ?? []),
+            ...(clickableSource ? { source: clickableSource } : { features: new Collection<Feature>() }),
             condition: click,
-            pixelTolerance: 10,
+            pixelTolerance: POINTER_HIT_DETECTION_TOLERENCE,
         });
         split.set("disablesTooltip", true);
         return split;

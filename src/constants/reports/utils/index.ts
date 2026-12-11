@@ -10,6 +10,7 @@ import GeoJSON from "ol/format/GeoJSON";
 import VectorSource from "ol/source/Vector";
 import { Style } from "ol/style";
 import { getClickedReport, showClusterFeatures } from "./cluster";
+import { getSketchAttributes } from "./sketchObjects";
 
 export const REPORTS_LAYER_TYPE = "reports";
 
@@ -40,6 +41,10 @@ export const getThemeAttributeError = (attribute: ThemeItem, value: unknown): Th
     return null;
 };
 
+// In edit mode the sketch is always sent: `null` clears it on the server when no object is left.
+export const getReportSketchForUpdate = (features: Feature[], map: Map): SketchReport | null =>
+    features.some((f) => !f.get("main")) ? getReportSketch(features, map, true) : null;
+
 export const getReportSketch = (features: Feature[], map: Map, edit: boolean = false): SketchReport => {
     const mainFeature = features.find((f) => {
         if (edit) return f.get("main");
@@ -59,26 +64,36 @@ export const getReportSketch = (features: Feature[], map: Map, edit: boolean = f
                 geometry: getFeatureGeometryWKT(feature),
             };
 
+            const objectAttributes = getSketchAttributes(feature);
+            if (objectAttributes) {
+                sketch.attributes = { ...objectAttributes };
+            }
+
             if (featureStyle) {
                 const featureImage = ("getImage" in featureStyle && (featureStyle?.getImage() as ImageStyle & { getSrc: () => string })) || null;
                 const markerStyle = markersStyles.find((m) => m.imgSrc === featureImage?.getSrc());
                 const featureText = "getText" in featureStyle && featureStyle?.getText();
 
+                // A text keeps its colors on its Text style, other objects on the style itself
+                const colorStyle = featureText || featureStyle;
                 sketch.style = {
-                    backcolor: "getFill" in featureStyle ? (featureStyle?.getFill()?.getColor() as string) : "",
+                    backcolor: "getFill" in colorStyle ? (colorStyle.getFill()?.getColor() as string) : "",
                     diam: getFeatureDiam(feature),
-                    frontcolor: "getStroke" in featureStyle ? (featureStyle.getStroke()?.getColor() as string) : "",
+                    frontcolor: "getStroke" in colorStyle ? (colorStyle.getStroke()?.getColor() as string) : "",
                 };
 
                 if (featureText) {
                     sketch.attributes = {
+                        ...objectAttributes,
                         nom: featureText?.getText() ?? "",
                     };
                 }
 
                 if (markerStyle) {
+                    // An object attribute named "nature" is kept: the marker is then the default one when the sketch is read back
                     sketch.attributes = {
                         nature: markerStyle.name,
+                        ...objectAttributes,
                     };
                 }
             }

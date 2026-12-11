@@ -18,7 +18,7 @@ RUN npm ci \
 #----------------------------------------------------------------------
 # cartesgouvfr-guichet-collaboratif : Config d'un serveur statique avec nginx
 #----------------------------------------------------------------------
-FROM nginx/nginx-unprivileged:alpine3.24-perl@sha256:d3411ed56e3a0ecfdc485e584e6c8365d60ce95950e4e8cfc9c26b90e02f116f
+FROM nginx/nginx-unprivileged:alpine3.24-perl@sha256:1d93a4e4f05a62ae1bc2f520f4c26cf952b47e72439949161e80b000bfd04b65
 COPY --from=builder /app/dist /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/nginx.conf
 # Génère /tmp/env.js au démarrage à partir des variables APP_* (voir docker/40-env-js.sh)

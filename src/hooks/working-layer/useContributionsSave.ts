@@ -121,6 +121,9 @@ export function useContributionsSave({ pendingMessage, successMessage, errorMess
     }, [setContributions, setSelectedObjects, setWorkingLayerDrawerOpened, setClickedMapFeature, setClickedControl, addAlertMessage, successMessage]);
 
     const onSave = useCallback(async () => {
+        // Automatic fields still being computed would be sent with their outdated values
+        if (useContributionStore.getState().pendingAutomaticComputations > 0) return;
+
         const validator = useContributionStore.getState().pendingFeatureFormValidator;
         if (validator?.() === false) return;
 
@@ -132,7 +135,7 @@ export function useContributionsSave({ pendingMessage, successMessage, errorMess
         let transactionsSettled = false;
 
         setIsLoading(true);
-        const pendingId = addAlertMessage(StatusMessage.info, pendingMessage);
+        const pendingId = addAlertMessage(StatusMessage.info, pendingMessage, null);
         try {
             for (const contr of contributions) {
                 const feat = contr.feature;

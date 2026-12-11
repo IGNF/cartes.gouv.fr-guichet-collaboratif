@@ -85,12 +85,32 @@ export default class NamedPositionSearchEngineControl extends SearchEngineAdvanc
         }
     }
 
+    /**
+     * geopf cancels Tab on the locate button to focus the advanced or erase button.
+     * When both are hidden the focus stays stuck, so let the browser handle Tab in that case.
+     * -> To fix geopf
+     */
+    private attachLocateTabFallback() {
+        const { locationBtn, advancedBtn, eraseBtn } = this;
+        if (!locationBtn) return;
+
+        const onKeydown = (event: KeyboardEvent) => {
+            if (event.key !== "Tab" || event.shiftKey) return;
+            if (advancedBtn?.checkVisibility() || eraseBtn?.checkVisibility()) return;
+            event.stopImmediatePropagation();
+        };
+
+        locationBtn.addEventListener("keydown", onKeydown, { capture: true });
+        this.cleanups.push(() => locationBtn.removeEventListener("keydown", onKeydown, { capture: true }));
+    }
+
     private setupNamedPositionUi() {
         if (this.isNamedPositionUiReady) {
             return;
         }
 
         this.attachAdvancedButton();
+        this.attachLocateTabFallback();
         this.attachFavoritesSection();
         this.patchSearchHistoryRendering();
 

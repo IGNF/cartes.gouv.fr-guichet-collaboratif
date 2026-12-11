@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { FEATURE_TYPE_HOVER_PROPERTY } from "@/constants";
 import { CommunityGeoservice, GeoserviceFeatureTypeProp, InteractionType } from "@/constants/communities/types";
 import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
+import { syncSelectedClusterNode } from "@/constants/reports/utils/cluster";
 import { useCommunityStore, useMapStore, useReportStore } from "@/store";
 import { Feature, Overlay } from "ol";
 import VectorSource from "ol/source/Vector";
@@ -59,8 +60,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
 
     const clearHoverState = useCallback(() => {
         if (hoveredFeatureRef.current) {
-            hoveredFeatureRef.current.unset(FEATURE_TYPE_HOVER_PROPERTY);
-            hoveredFeatureRef.current.changed();
+            hoveredFeatureRef.current.unset(FEATURE_TYPE_HOVER_PROPERTY, true);
             hoveredFeatureRef.current = null;
         }
 
@@ -76,6 +76,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     const handleClusterClick = useClusterClickHandler({
         map,
         reportClusterSource,
+        selectedReportId: selectedReport?.id,
     });
 
     const currentGeoservice: CommunityGeoservice | undefined = useMemo(
@@ -150,6 +151,10 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     useEffect(() => {
         clearHoverState();
     }, [clickedControl, clearHoverState]);
+
+    useEffect(() => {
+        syncSelectedClusterNode(reportClusterSource, selectedReport?.id);
+    }, [reportClusterSource, selectedReport?.id]);
 
     const handleClusterChange = useCallback(() => {
         if (!selectedReport || !drawerOpened) return;

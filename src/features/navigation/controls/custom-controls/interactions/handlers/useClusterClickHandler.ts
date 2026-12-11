@@ -8,10 +8,11 @@ import { showClusterFeatures } from "@/constants/reports/utils/cluster";
 interface UseClusterClickHandlerProps {
     map: Map | null;
     reportClusterSource: VectorSource;
+    selectedReportId?: number;
 }
 
 export const useClusterClickHandler = (props: UseClusterClickHandlerProps) => {
-    const { map, reportClusterSource } = props;
+    const { map, reportClusterSource, selectedReportId } = props;
 
     return useCallback(
         (clusterFeature: Feature): boolean => {
@@ -28,7 +29,7 @@ export const useClusterClickHandler = (props: UseClusterClickHandlerProps) => {
             if (!currentZoom || !maxZoom || !resolution) return false;
 
             if (currentZoom >= maxZoom) {
-                showClusterFeatures(clusterFeature, resolution, reportClusterSource);
+                showClusterFeatures(clusterFeature, resolution, reportClusterSource, selectedReportId);
                 return true;
             }
             const extent = createEmpty();
@@ -59,6 +60,6 @@ export const useClusterClickHandler = (props: UseClusterClickHandlerProps) => {
 
             return true;
         },
-        [map, reportClusterSource]
+        [map, reportClusterSource, selectedReportId]
     );
 };

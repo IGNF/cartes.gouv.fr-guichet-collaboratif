@@ -16,6 +16,7 @@ export type ComponentKey =
     | import("../components/Layout/locale/AppHeader.locale").I18n
     | import("../components/Layout/Header/locale/HeaderMenus.locale").I18n
     | import("../components/Layout/MapCommunity/locale/BetaBadge.locale").I18n
+    | import("../components/Layout/MapCommunity/locale/FeedbackLink.locale").I18n
     | import("../components/Layout/MapCommunity/locale/CommunityTitle.locale").I18n
     | import("../components/Layout/MapCommunity/locale/CommunityToolbar.locale").I18n
     | import("../components/locale/DrawerComponent.locale").I18n
@@ -43,6 +44,7 @@ export type ComponentKey =
     | import("../features/navigation/controls/custom-controls/locale/index.locale").I18n
     | import("../features/reports/forms/locale/AttachmentList.locale").I18n
     | import("../features/reports/forms/locale/ConfirmCancelModal.locale").I18n
+    | import("../features/reports/forms/locale/ConfirmDiscardSketchModal.locale").I18n
     | import("../features/reports/forms/locale/ConfirmDeleteReportModal.locale").I18n
     | import("../features/reports/locale/ShareReportModal.locale").I18n
     | import("../features/reports/forms/locale/DrawingForm.locale").I18n
@@ -82,6 +84,7 @@ export type ComponentKey =
     | import("../hooks/navigation/controls/locale/useGetInteractionsFuncs.locale").I18n
     | import("../hooks/reports/locale/useReportTools.locale").I18n
     | import("../hooks/reports/locale/useDeleteReport.locale").I18n
+    | import("../features/reports/locale/ConfirmFarReportModal.locale").I18n
     | import("../hooks/working-layer/locale/useFeatureTypeValidation.locale").I18n
     | import("../hooks/working-layer/locale/useContributionAuthorisation.locale").I18n
     | import("../hooks/working-layer/locale/useOperatorList.locale").I18n

@@ -1,21 +1,22 @@
 import { Circle as CircleStyle, Fill, Icon, RegularShape, Stroke, Style, Text } from "ol/style";
-import { reportImgStatus } from "./utils";
-import { Circle, Geometry, LineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
+import { Circle, LineString, MultiLineString, MultiPoint, Point, SimpleGeometry } from "ol/geom";
 import { Coordinate } from "ol/coordinate";
 import {
     CLUSTER_CIRCLE_COLOR,
-    CLUSTER_REPORT_CIRCLE_COLOR,
-    CLUSTER_REPORT_CIRCLE_STROKE_COLOR,
+    REPORT_PIN_COLORS,
     SELECTION_CIRCLE_COLOR,
     WHITE_COLOR,
     HIGHLIGHT_COLOR,
     POLYGON_LINE_COLOR,
     POINT_COLOR,
     FILL_COLOR,
+    SELECTED_DEFAULT_POLYGON_FILL_COLOR,
 } from "./colors";
 import { GeometryFeatueParams } from "./reports/types";
 import { Map } from "ol";
 import { FeatureLike } from "ol/Feature";
+import { flatStylesToStyleFunction } from "ol/render/canvas/style";
+import { StyleFunction } from "ol/style/Style";
 import {
     CommunityGeoservice,
     FeatureTypeCondition,
@@ -32,32 +33,21 @@ import { FlatStyle } from "ol/style/flat";
 import chevronImg from "@/img/chevron.png";
 import { getRawWellKnownNames } from "./wellKnownNames";
 import { symbolComparator } from "./mongo_parser";
-import { DEFAULT_STYLE_NAME, FEATURE_TYPE_SELECTED_PROPERTY } from ".";
+import { DEFAULT_STYLE_NAME, FEATURE_TYPE_EDITING_PROPERTY, FEATURE_TYPE_SELECTED_PROPERTY } from ".";
 import { isDateFormat } from "./communities/utils";
 
-export const clusterReportCircleStyle = (coord: Coordinate) =>
+const getReportPinColor = (status: string | undefined) => REPORT_PIN_COLORS[status?.replace(/\d+$/, "") ?? ""] ?? REPORT_PIN_COLORS.submit;
+
+export const clusterReportCircleStyle = (coord: Coordinate, status?: string, selected = false) =>
     new Style({
         geometry: new Point(coord),
         image: new CircleStyle({
-            radius: 8,
-            fill: new Fill({ color: CLUSTER_REPORT_CIRCLE_COLOR }),
-            stroke: new Stroke({ color: CLUSTER_REPORT_CIRCLE_STROKE_COLOR, width: 1 }),
+            radius: selected ? 11 : 8,
+            fill: new Fill({ color: getReportPinColor(status) }),
+            stroke: new Stroke({ color: selected ? HIGHLIGHT_COLOR : WHITE_COLOR, width: selected ? 3 : 2 }),
         }),
-        zIndex: 5,
+        zIndex: selected ? 6 : 5,
     });
-
-export const clusterReportPinStyle = (geometry: Geometry | undefined = undefined) => {
-    const reportStatus = geometry?.get("reportData")?.status;
-    return new Style({
-        geometry,
-        image: new Icon({
-            src: reportStatus ? reportImgStatus[reportStatus].img : reportImgStatus.submit.img,
-            scale: 1,
-            anchor: [0.5, 1],
-        }),
-        zIndex: 3,
-    });
-};
 
 export const clusterCircleStyle = (size: number = 0) =>
     new CircleStyle({
@@ -80,12 +70,12 @@ export const clusterTextStyle = (text: string = "") =>
         }),
     });
 
-export const strokeStyleCommon = (start: Coordinate, end: number[]) =>
+export const strokeStyleCommon = (start: Coordinate, end: number[], selected = false) =>
     new Style({
         geometry: new LineString([start, end]),
         stroke: new Stroke({
-            color: WHITE_COLOR,
-            width: 1,
+            color: selected ? HIGHLIGHT_COLOR : WHITE_COLOR,
+            width: selected ? 3 : 1,
         }),
         zIndex: 1,
     });
@@ -118,27 +108,6 @@ const editingVertexStyle = new Style({
     }),
     zIndex: 4,
 });
-
-export const editingVerticesStyle = (feature: FeatureLike): Style[] => {
-    const geometryType = feature.getGeometry()?.getType();
-    if (!["LineString", "MultiLineString", "Polygon", "MultiPolygon"].includes(geometryType ?? "")) return [];
-
-    return [editingVertexStyle];
-};
-
-export const editingGeometryStyle = (feature: FeatureLike): Style[] => {
-    const geometryType = feature.getGeometry()?.getType();
-
-    if (geometryType === "Polygon" || geometryType === "MultiPolygon") {
-        return [...featureTypeSelectedPolygonStyle(), ...editingVerticesStyle(feature)];
-    }
-
-    if (geometryType === "LineString" || geometryType === "MultiLineString") {
-        return [...featureTypeSelectedLineStyle(), ...editingVerticesStyle(feature)];
-    }
-
-    return [editingVertexStyle];
-};
 
 export const clusterStyle = (feature: FeatureLike): Style => {
     const features = feature.get("features");
@@ -173,6 +142,8 @@ export const strokeLineDash = function ({ strokeWidth, strokeDashstyle }: { stro
     }
 };
 
+const RGB_FUNCTION_RE = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(\d*\.?\d+)\s*)?\)$/i;
+
 export function hexToRgba(hex: string | undefined | null, alpha: number = 1): string {
     try {
         if (!hex || typeof hex !== "string") {
@@ -180,6 +151,18 @@ export function hexToRgba(hex: string | undefined | null, alpha: number = 1): st
         }
 
         const cleanHex = hex.trim();
+
+        const rgbMatch = RGB_FUNCTION_RE.exec(cleanHex);
+        if (rgbMatch) {
+            const [r, g, b] = rgbMatch.slice(1, 4).map(Number);
+            const ownAlpha = rgbMatch[4] === undefined ? 1 : Number(rgbMatch[4]);
+            if ([r, g, b].some((channel) => channel > 255) || !Number.isFinite(alpha) || !Number.isFinite(ownAlpha)) {
+                return POLYGON_LINE_COLOR;
+            }
+            const combinedAlpha = Math.min(Math.max(ownAlpha, 0), 1) * Math.min(Math.max(alpha, 0), 1);
+            return `rgba(${r}, ${g}, ${b}, ${Math.round(combinedAlpha * 1000) / 1000})`;
+        }
+
         const match = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(cleanHex);
         if (!match) {
             return POLYGON_LINE_COLOR;
@@ -441,7 +424,7 @@ export const getStyleWebGLPolygon: (isDefault: boolean) => FlatStyle[] = (isDefa
         {
             "stroke-color": isDefault ? WHITE_COLOR : CLUSTER_CIRCLE_COLOR,
             "stroke-width": 2,
-            "fill-color": isDefault ? WHITE_COLOR : FILL_COLOR,
+            "fill-color": isDefault ? SELECTED_DEFAULT_POLYGON_FILL_COLOR : FILL_COLOR,
         },
         {
             "stroke-color": isDefault ? WHITE_COLOR : CLUSTER_CIRCLE_COLOR,
@@ -749,7 +732,7 @@ export const getWebGLStyle = (geoservice: CommunityGeoservice, selectedStyle?: F
     const newStyle = layerStyle ? layerStyle.selectedStyle : geoservice.styles[0];
     const newTypes = newStyle.types;
     const filterStyleByCondition = getFilterStyleByCondition(newTypes!);
-    const isDefault = newStyle.name === DEFAULT_STYLE_NAME;
+    const isDefault = isDefaultLayerStyle(geoservice, selectedStyle);
 
     let filterSelected = [
         {
@@ -776,15 +759,59 @@ export const getWebGLStyle = (geoservice: CommunityGeoservice, selectedStyle?: F
         ];
     }
 
-    return [
+    const rules = [
         ...filterStyleByCondition,
         {
             else: true,
-            filter: ["!=", ["get", FEATURE_TYPE_SELECTED_PROPERTY], 1],
+            filter: ["!=", ["get", FEATURE_TYPE_SELECTED_PROPERTY], 1] as WebGLFilterType,
             style: getStyleWebGLDefault(newTypes![0]),
         },
         ...filterSelected,
     ];
+    const notEditing: WebGLFilterType = ["!=", ["get", FEATURE_TYPE_EDITING_PROPERTY], 1];
+    return rules.map((rule) => ({ ...rule, filter: ["all", notEditing, rule.filter] as WebGLFilterType }));
+};
+
+export const isDefaultLayerStyle = (geoservice: CommunityGeoservice | undefined, selectedStyle?: FeatureTypeSelectedStyle[]) => {
+    const layerStyle = selectedStyle?.find((type) => type.layer === geoservice?.layer)?.selectedStyle ?? geoservice?.styles?.[0];
+    return !layerStyle || layerStyle.name === DEFAULT_STYLE_NAME;
+};
+
+// Copy selcted style while editing feature's geometry
+export const getEditingOverlayStyle = (isDefault: boolean, withVertices: boolean = true): StyleFunction => {
+    const vertexStyles = withVertices ? [editingVertexStyle] : [];
+    const pointFlatStyles = [getStyleWebGLPoint(isDefault)].flat().map((style) => ({ ...style, "z-index": undefined }));
+    const pointStyle = flatStylesToStyleFunction(pointFlatStyles);
+    const lineStyle = flatStylesToStyleFunction(getStyleWebGLLine(isDefault));
+    const polygonStyle = flatStylesToStyleFunction(getStyleWebGLPolygon(isDefault));
+
+    return (feature, resolution) => {
+        switch (feature.getGeometry()?.getType()) {
+            case "Point":
+            case "MultiPoint":
+                return pointStyle(feature, resolution);
+            case "LineString":
+            case "MultiLineString":
+                return [...((lineStyle(feature, resolution) as Style[] | undefined) ?? []), ...vertexStyles];
+            case "Polygon":
+            case "MultiPolygon":
+                return [...((polygonStyle(feature, resolution) as Style[] | undefined) ?? []), ...vertexStyles];
+            default:
+                return undefined;
+        }
+    };
+};
+
+// Draw sketch: same look as the selected feature once drawn, plus the vertices
+export const getDrawSketchStyle = (isDefault: boolean, drawType: "LineString" | "Polygon"): StyleFunction => {
+    const overlayStyle = getEditingOverlayStyle(isDefault);
+
+    return (feature, resolution) => {
+        const geometryType = feature.getGeometry()?.getType();
+        if (geometryType === "Point") return editingVertexStyle;
+        if (drawType === "Polygon" && geometryType === "LineString") return undefined;
+        return overlayStyle(feature, resolution);
+    };
 };
 
 export const getDirectionStyles = (feature: FeatureLike, directionField: DirectionField, resolution: number = 1): Style[] => {
@@ -804,6 +831,8 @@ export const getDirectionStyles = (feature: FeatureLike, directionField: Directi
 
     if (geomType === "LineString") {
         lines = [(geometry as LineString).getCoordinates()];
+    } else if (geomType === "MultiLineString") {
+        lines = (geometry as MultiLineString).getCoordinates();
     } else {
         return [];
     }
