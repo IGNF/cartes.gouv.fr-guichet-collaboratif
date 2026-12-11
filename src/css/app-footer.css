@@ -55,3 +55,8 @@
 .app-footer-arrow::before {
     color: var(--text-action-high-blue-france);
 }
+
+.app-footer-operator-logo {
+    height: 5.625rem;
+    max-width: unset !important;
+}

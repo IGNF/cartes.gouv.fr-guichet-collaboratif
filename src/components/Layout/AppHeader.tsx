@@ -2,7 +2,7 @@ import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
 
 import { memo } from "react";
 
-import { COLLABORATIVE_URL } from "@/constants/urls";
+import { CARTESGOUV_LOGO_DARK_URL, CARTESGOUV_LOGO_URL, COLLABORATIVE_URL } from "@/constants/urls";
 
 import { useTranslation } from "@/i18n";
 import { HeaderMenuConnexion, HeaderMenuHelp, HeaderMenuServices } from "@/components/Layout/Header/HeaderMenus";
@@ -33,11 +33,7 @@ const AppHeader: React.FC = () => {
                                         <a href={COLLABORATIVE_URL}>
                                             <img
                                                 className="fr-responsive-img"
-                                                src={
-                                                    isDark
-                                                        ? "https://data.geopf.fr/annexes/ressources/header/cartes-gouv-logo-dark.svg"
-                                                        : "https://data.geopf.fr/annexes/ressources/header/cartes-gouv-logo.svg"
-                                                }
+                                                src={isDark ? CARTESGOUV_LOGO_DARK_URL : CARTESGOUV_LOGO_URL}
                                                 alt="cartes.gouv.fr"
                                             />
                                         </a>

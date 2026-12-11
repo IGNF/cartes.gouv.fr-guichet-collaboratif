@@ -3,13 +3,32 @@ import Footer from "@codegouvfr/react-dsfr/Footer";
 import { useCommunityStore, useUserStore } from "@/store";
 import { useTranslation } from "@/i18n";
 import Button from "@codegouvfr/react-dsfr/Button";
+import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
 import { useState, useEffect } from "react";
-import { ACCESSIBILITY_URL, BASE_URL, LEGAL_NOTICES_URL, PERSONAL_DATA_URL, SITEMAP_URL, TERMS_OF_USE_URL } from "@/constants/urls";
+import {
+    ACCESSIBILITY_URL,
+    BASE_URL,
+    LEGAL_NOTICES_URL,
+    NUMERIQUE_GOUV_LOGO_DARK_URL,
+    NUMERIQUE_GOUV_LOGO_URL,
+    PARTNER_CNIG_LOGO_URL,
+    PARTNER_CNIG_URL,
+    PARTNER_IGN_LOGO_URL,
+    PARTNER_IGN_URL,
+    PARTNER_MIN_ECOLOGIE_LOGO_URL,
+    PARTNER_MIN_ECOLOGIE_URL,
+    PARTNER_MIN_FP_LOGO_URL,
+    PARTNER_MIN_FP_URL,
+    PERSONAL_DATA_URL,
+    SITEMAP_URL,
+    TERMS_OF_USE_URL,
+} from "@/constants/urls";
 import Display from "@codegouvfr/react-dsfr/Display/Display";
 
 const AppFooter: React.FC = () => {
     const { user } = useUserStore();
     const { community } = useCommunityStore();
+    const { isDark } = useIsDark();
 
     const [isExtended, setIsExtended] = useState(false);
 
@@ -56,6 +75,15 @@ const AppFooter: React.FC = () => {
                         <></>
                     )
                 }
+                operatorLogo={
+                    showFullFooter
+                        ? {
+                              orientation: "horizontal",
+                              imgUrl: isDark ? NUMERIQUE_GOUV_LOGO_DARK_URL : NUMERIQUE_GOUV_LOGO_URL,
+                              alt: "numerique.gouv.fr",
+                          }
+                        : undefined
+                }
                 contentDescription={showFullFooter ? t("content_description") : undefined}
                 bottomItems={[
                     {
@@ -81,24 +109,24 @@ const AppFooter: React.FC = () => {
                         ? {
                               main: {
                                   alt: t("partner_1"),
-                                  href: "https://www.ign.fr",
-                                  imgUrl: "https://cartes.gouv.fr/img/footer/partenaires/ign.png",
+                                  href: PARTNER_IGN_URL,
+                                  imgUrl: PARTNER_IGN_LOGO_URL,
                               },
                               sub: [
                                   {
                                       alt: t("partner_2"),
-                                      href: "https://www.transformation.gouv.fr/",
-                                      imgUrl: "https://cartes.gouv.fr/img/footer/partenaires/min_fp.jpg",
+                                      href: PARTNER_MIN_FP_URL,
+                                      imgUrl: PARTNER_MIN_FP_LOGO_URL,
                                   },
                                   {
                                       alt: t("partner_3"),
-                                      href: "https://www.ecologie.gouv.fr/",
-                                      imgUrl: "https://cartes.gouv.fr/img/footer/partenaires/min_ecologie.jpg",
+                                      href: PARTNER_MIN_ECOLOGIE_URL,
+                                      imgUrl: PARTNER_MIN_ECOLOGIE_LOGO_URL,
                                   },
                                   {
                                       alt: t("partner_4"),
-                                      href: "https://cnig.gouv.fr/",
-                                      imgUrl: "https://cartes.gouv.fr/img/footer/partenaires/logo-rf-cnig.jpg",
+                                      href: PARTNER_CNIG_URL,
+                                      imgUrl: PARTNER_CNIG_LOGO_URL,
                                   },
                               ],
                           }
@@ -118,7 +146,7 @@ const AppFooter: React.FC = () => {
                     )
                 }
                 domains={showFullFooter ? undefined : []}
-                classes={showFullFooter ? undefined : { body: "app-footer-body", root: "app-footer-root" }}
+                classes={showFullFooter ? { operatorLogo: "app-footer-operator-logo" } : { body: "app-footer-body", root: "app-footer-root" }}
             />
             <Display />
         </div>

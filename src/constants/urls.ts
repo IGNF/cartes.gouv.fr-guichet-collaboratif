@@ -28,6 +28,10 @@ export const GEOPF_GEOCODING_REVERSE_URL = GEOPF_URL + "/geocodage/reverse";
 export const GEOPF_WFS_URL = GEOPF_URL + "/wfs/ows";
 export const GEOPF_ALTIMETRY_URL = GEOPF_URL + "/altimetrie/1.0/calcul/alti/rest/elevation.json";
 
+// Header logos
+export const CARTESGOUV_LOGO_URL = GEOPF_URL + "/annexes/ressources/header/cartes-gouv-logo.svg";
+export const CARTESGOUV_LOGO_DARK_URL = GEOPF_URL + "/annexes/ressources/header/cartes-gouv-logo-dark.svg";
+
 export const REPORTS_API_URL = API_URL + "/reports";
 export const REPORTS_WFS_API_URL = API_URL + "/reports/wfs";
 
@@ -57,6 +61,21 @@ export const ACCESSIBILITY_URL = BASE_URL + "/accessibilite";
 export const LEGAL_NOTICES_URL = BASE_URL + "/mentions-legales";
 export const TERMS_OF_USE_URL = BASE_URL + "/cgu";
 export const PERSONAL_DATA_URL = BASE_URL + "/donnees-personnelles";
+
+// Footer logos
+const FOOTER_IMG_URL = "https://cartes.gouv.fr/img/footer";
+export const NUMERIQUE_GOUV_LOGO_URL = FOOTER_IMG_URL + "/numerique-gouv-logo.png";
+export const NUMERIQUE_GOUV_LOGO_DARK_URL = FOOTER_IMG_URL + "/numerique-gouv-logo-dark.png";
+export const PARTNER_IGN_LOGO_URL = FOOTER_IMG_URL + "/partenaires/ign.png";
+export const PARTNER_MIN_FP_LOGO_URL = FOOTER_IMG_URL + "/partenaires/min_fp.jpg";
+export const PARTNER_MIN_ECOLOGIE_LOGO_URL = FOOTER_IMG_URL + "/partenaires/min_ecologie.jpg";
+export const PARTNER_CNIG_LOGO_URL = FOOTER_IMG_URL + "/partenaires/logo-rf-cnig.jpg";
+
+// Partners websites
+export const PARTNER_IGN_URL = "https://www.ign.fr";
+export const PARTNER_MIN_FP_URL = "https://www.transformation.gouv.fr/";
+export const PARTNER_MIN_ECOLOGIE_URL = "https://www.ecologie.gouv.fr/";
+export const PARTNER_CNIG_URL = "https://cnig.gouv.fr/";
 
 // Analytics
 export const MATOMO_URL = "https://matomo.ign.fr/";
