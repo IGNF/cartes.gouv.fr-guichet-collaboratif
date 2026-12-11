@@ -36,7 +36,9 @@ export interface RegularShapeStyleProps {
     angle: number | undefined;
 }
 export type FeatureTypeConditionValue = string | number | string[] | number[] | null;
-export type FeatureTypeCondition = { [key: string]: { [key: string]: FeatureTypeConditionValue } }[];
+export type FeatureTypeConditionOperators = { [operator: string]: FeatureTypeConditionValue };
+export type FeatureTypeConditionItem = { [key: string]: FeatureTypeConditionValue | FeatureTypeConditionOperators | FeatureTypeCondition };
+export type FeatureTypeCondition = FeatureTypeConditionItem[];
 export type SearchObjectCondition = {
     $and?: FeatureTypeCondition;
     $or?: FeatureTypeCondition;
