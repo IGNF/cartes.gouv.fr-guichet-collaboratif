@@ -20,12 +20,15 @@ import { StyleFunction } from "ol/style/Style";
 import {
     CommunityGeoservice,
     FeatureTypeCondition,
+    FeatureTypeConditionItem,
+    FeatureTypeConditionOperators,
     FeatureTypeConditionValue,
     FeatureTypeSelectedStyle,
     FeatureTypeStyle,
     FeatureTypeStyleItem,
     GeoserviceFeatureTypeProp,
     RegularShapeStyleProps,
+    SearchObjectCondition,
     DirectionField,
     WebGLFilterType,
 } from "./communities/types";
@@ -537,186 +540,138 @@ export const getStyleWebGLDefault: (newStyle?: FeatureTypeStyleItem | undefined)
         "shape-stroke-line-dash": newStyle && newStyle.strokeDashstyle ? strokeLineDash(newStyle) : undefined,
     };
 };
-export const getConditionsByType = (condition: FeatureTypeCondition | undefined) => {
-    return condition?.flatMap((cond) => {
-        const tuples: FeatureTypeConditionValue[][] = [];
 
-        Object.keys(cond).forEach((key) => {
-            const value = cond[key];
-            // Instead of returning it, we do a little sanity check and fix operator possibility.
+const CONDITION_GROUP_KEYS = ["$and", "$or"];
+const SUPPORTED_OPERATORS = ["$in", "$nin", "$eq", "$ne", "$gt", "$gte", "$lt", "$lte"];
 
-            if (value === null) {
-                tuples.push([key, null]);
-                return;
-            }
+const isConditionGroup = (key: string, value: unknown): value is FeatureTypeCondition => CONDITION_GROUP_KEYS.includes(key) && Array.isArray(value);
 
-            if (typeof value === "object" && !Array.isArray(value)) {
-                const operatorKeys = Object.keys(value);
-                if (operatorKeys.length === 0) {
-                    return;
-                }
+// Split a field condition into tuples [field, value] or [field, operator, value, ...]
+const getFieldConditionTuples = (key: string, value: FeatureTypeConditionValue | FeatureTypeConditionOperators): FeatureTypeConditionValue[][] => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+        return [[key, value]];
+    }
 
-                const supportedOps = ["$in", "$nin", "$eq", "$ne", "$gt", "$gte", "$lt", "$lte"];
-                const supportedOperators = operatorKeys.filter((op) => supportedOps.includes(op));
+    const operatorKeys = Object.keys(value);
+    const supportedOperators = operatorKeys.filter((op) => SUPPORTED_OPERATORS.includes(op));
 
-                //Take care of multiple operators case ex {"$and": [{ "categorie_piscicole": { "$gte": "1", "$lte": "2" } },
-                //{ "inventaire_police_de_l_eau": { "$in": ["Inscrit"] } }]}
-                if (supportedOperators.length > 0) {
-                    supportedOperators.forEach((operator) => {
-                        const operatorValue = (value as Record<string, FeatureTypeConditionValue>)[operator];
-                        tuples.push([key, operator, operatorValue]);
-                    });
-                    return;
-                }
+    //Take care of multiple operators case ex {"$and": [{ "categorie_piscicole": { "$gte": "1", "$lte": "2" } },
+    //{ "inventaire_police_de_l_eau": { "$in": ["Inscrit"] } }]}
+    if (supportedOperators.length > 0) {
+        return supportedOperators.map((operator) => [key, operator, value[operator]]);
+    }
 
-                tuples.push([
-                    key,
-                    ...Object.keys(value)
-                        .map((nestedKey) => [nestedKey, (value as Record<string, FeatureTypeConditionValue>)[nestedKey]])
-                        .flat(),
-                ] as FeatureTypeConditionValue[]);
-                return;
-            }
+    if (operatorKeys.length === 0) return [];
 
-            tuples.push([key, value]);
-        });
-
-        return tuples;
-    });
+    return [[key, ...operatorKeys.flatMap((nestedKey) => [nestedKey, value[nestedKey]])]];
 };
 
-export const getConditionedFiltersByType = (cond: FeatureTypeConditionValue[][] | undefined) => {
-    const filter: WebGLFilterType = [];
+const getTupleFilter = (c: FeatureTypeConditionValue[]): WebGLFilterType | undefined => {
+    const property = c[0] as string;
+    let comparator = symbolComparator[c[1] as string];
+    let expectedValue = c[2];
 
-    cond?.forEach((c: FeatureTypeConditionValue[]) => {
-        if (c![0] === "$and" || c![0] === "$or") {
-            const nc = getConditionedFiltersByType(getConditionsByType(c.splice(2).filter((el) => typeof el === "object") as unknown as FeatureTypeCondition));
-            if (nc.length === 1) {
-                filter.push(...nc);
-            } else if (nc.length > 1) {
-                filter.push([c![0] === "$and" ? "all" : "any", ...nc]);
-            }
-            return;
+    if (!comparator) {
+        comparator = "==";
+        expectedValue = c[1];
+    }
+
+    const value = ["get", property];
+
+    if (expectedValue === null) {
+        //avoid pushing null values inside WebGL filters
+        return ["!", ["has", property]];
+    }
+
+    if (typeof expectedValue === "boolean") {
+        expectedValue = expectedValue ? 1 : 0;
+    }
+
+    if (isDateFormat(expectedValue as string)) {
+        expectedValue = new Date(expectedValue as string).getTime();
+    }
+
+    const processValue = (val: FeatureTypeConditionValue) => {
+        let processedVal = val;
+        if (typeof val === "boolean") processedVal = val ? 1 : 0;
+        if (isDateFormat(val as string)) processedVal = new Date(val as string).getTime();
+        return processedVal;
+    };
+
+    const combine = (operator: "all" | "any", filters: WebGLFilterType[]): WebGLFilterType | undefined => {
+        if (filters.length > 1) return [operator, ...filters];
+        return filters[0];
+    };
+
+    if (Array.isArray(expectedValue)) {
+        const values: FeatureTypeConditionValue[] = expectedValue;
+        if (comparator === "==" || comparator === "in") {
+            return combine(
+                "any",
+                values.map((val) => ["==", value, processValue(val)])
+            );
         }
-
-        const property = c![0] as string;
-        let comparator = symbolComparator[c![1] as string];
-        let expectedValue = c![2] as FeatureTypeConditionValue;
-
-        if (!comparator) {
-            comparator = "==";
-            expectedValue = c![1];
+        if (comparator === "nin") {
+            return combine(
+                "all",
+                values.map((val) => ["!=", value, processValue(val)])
+            );
         }
+        return [comparator, value, values[0]];
+    }
 
-        const value = ["get", property];
+    const additionalValues = c.slice(3);
+    if (additionalValues.length > 0) {
+        return combine(
+            "any",
+            [expectedValue, ...additionalValues].map((val) => ["==", value, processValue(val)])
+        );
+    }
 
-        if (expectedValue === null) {
-            //avoid pushing null values inside WebGL filters
-            filter.push(["!", ["has", property]]);
-            return;
+    return [comparator === "nin" ? "!=" : comparator, value, expectedValue];
+};
+
+// Filters of one condition item: its keys (fields and nested groups) are implicitly ANDed
+const getConditionItemFilters = (item: FeatureTypeConditionItem | SearchObjectCondition): WebGLFilterType[] =>
+    Object.entries(item).flatMap(([key, value]) => {
+        if (isConditionGroup(key, value)) {
+            const groupFilter = getConditionGroupFilter(key, value);
+            return groupFilter ? [groupFilter] : [];
         }
-
-        if (typeof expectedValue === "boolean") {
-            expectedValue = expectedValue ? 1 : 0;
-        }
-
-        if (isDateFormat(expectedValue as string)) {
-            expectedValue = new Date(expectedValue as string).getTime();
-        }
-
-        if (Array.isArray(expectedValue)) {
-            if (comparator === "==" || comparator === "in") {
-                const orFilters = expectedValue.map((val) => {
-                    let processedVal = val;
-                    if (typeof val === "boolean") processedVal = val ? 1 : 0;
-                    if (isDateFormat(val as string)) processedVal = new Date(val as string).getTime();
-                    return ["==", value, processedVal];
-                });
-
-                if (orFilters.length === 1) {
-                    filter.push(orFilters[0]);
-                } else if (orFilters.length > 1) {
-                    filter.push(["any", ...orFilters]);
-                }
-            } else if (comparator === "nin") {
-                const andFilters = expectedValue.map((val) => {
-                    let processedVal = val;
-                    if (typeof val === "boolean") processedVal = val ? 1 : 0;
-                    if (isDateFormat(val as string)) processedVal = new Date(val as string).getTime();
-                    return ["!=", value, processedVal];
-                });
-
-                if (andFilters.length === 1) {
-                    filter.push(andFilters[0]);
-                } else if (andFilters.length > 1) {
-                    filter.push(["all", ...andFilters]);
-                }
-            } else {
-                filter.push([comparator, value, expectedValue[0]]);
-            }
-        } else {
-            const additionalValues = c.slice(3);
-
-            if (additionalValues.length > 0) {
-                const orFilters = [expectedValue, ...additionalValues].map((val) => {
-                    let processedVal = val;
-                    if (typeof val === "boolean") processedVal = val ? 1 : 0;
-                    if (isDateFormat(val as string)) processedVal = new Date(val as string).getTime();
-                    return ["==", value, processedVal];
-                });
-
-                if (orFilters.length === 1) {
-                    filter.push(orFilters[0]);
-                } else if (orFilters.length > 1) {
-                    filter.push(["any", ...orFilters]);
-                }
-            } else {
-                if (comparator === "nin") {
-                    filter.push(["!=", value, expectedValue]);
-                } else {
-                    filter.push([comparator, value, expectedValue]);
-                }
-            }
-        }
+        // Any other key is a field condition
+        return getFieldConditionTuples(key, value as FeatureTypeConditionValue | FeatureTypeConditionOperators)
+            .map(getTupleFilter)
+            .filter((f) => f !== undefined);
     });
 
-    return filter;
+// $and → ["all", ...], $or → ["any", ...]; single child collapses, empty group yields undefined
+const getConditionGroupFilter = (key: string, items: FeatureTypeCondition): WebGLFilterType | undefined => {
+    const children =
+        key === "$and"
+            ? items.flatMap(getConditionItemFilters)
+            : items
+                  .map((item) => {
+                      const itemFilters = getConditionItemFilters(item);
+                      return itemFilters.length > 1 ? ["all", ...itemFilters] : itemFilters[0];
+                  })
+                  .filter((f) => f !== undefined);
+
+    if (children.length > 1) return [key === "$and" ? "all" : "any", ...children];
+    return children[0];
 };
 
 export const getFilterStyleByCondition = (newTypes: FeatureTypeStyleItem[]) => {
     const filters: { filter: WebGLFilterType; style: FlatStyle | FlatStyle[] }[] = [];
-    const conditions = newTypes?.filter((t, index) => t.condition && newTypes![index]);
 
-    conditions.forEach((type, index) => {
-        if (type.condition?.$or) {
-            const orCondition = getConditionsByType(type.condition?.$or);
-            const conditionedFilters = getConditionedFiltersByType(orCondition);
+    newTypes?.forEach((type) => {
+        if (!type.condition) return;
+        const conditionFilters = getConditionItemFilters(type.condition);
+        if (conditionFilters.length === 0) return;
 
-            if (conditionedFilters.length > 0) {
-                const filterExpression: WebGLFilterType =
-                    conditionedFilters.length === 1 ? (conditionedFilters[0] as WebGLFilterType) : (["any", ...conditionedFilters] as WebGLFilterType);
-
-                filters.push({
-                    filter: filterExpression,
-                    style: getStyleWebGLDefault(newTypes![index + 1]),
-                });
-            }
-        }
-
-        if (type.condition?.$and) {
-            const andCondition = getConditionsByType(type.condition?.$and);
-            const conditionedFilters = getConditionedFiltersByType(andCondition);
-
-            if (conditionedFilters.length > 0) {
-                const filterExpression: WebGLFilterType =
-                    conditionedFilters.length === 1 ? (conditionedFilters[0] as WebGLFilterType) : (["all", ...conditionedFilters] as WebGLFilterType);
-
-                filters.push({
-                    filter: filterExpression,
-                    style: getStyleWebGLDefault(newTypes![index + 1]),
-                });
-            }
-        }
+        filters.push({
+            filter: conditionFilters.length === 1 ? conditionFilters[0] : ["all", ...conditionFilters],
+            style: getStyleWebGLDefault(type),
+        });
     });
 
     return filters;
@@ -812,6 +767,29 @@ export const getDrawSketchStyle = (isDefault: boolean, drawType: "LineString" | 
         if (drawType === "Polygon" && geometryType === "LineString") return undefined;
         return overlayStyle(feature, resolution);
     };
+};
+
+const LABEL_PLACEHOLDER_RE = /\$\{([^}]*)\}/g;
+
+/**
+ * Resolves a label template (e.g. `"Terrain"`, `"${nom}"`, `"${nature} - ${nom}"`) against feature properties.
+ * Each `${field}` is replaced by its value; null/undefined/"null"/"" become an empty string.
+ * Returns undefined when every placeholder resolved to empty, or when the trimmed result is empty.
+ */
+export const resolveLabelTemplate = (template: string, getValue: (field: string) => unknown): string | undefined => {
+    let placeholders = 0;
+    let resolved = 0;
+    const text = template.replace(LABEL_PLACEHOLDER_RE, (_match, field: string) => {
+        placeholders++;
+        const value = getValue(field.trim());
+        if (value === null || value === undefined || value === "null" || value === "") return "";
+        resolved++;
+        return String(value);
+    });
+
+    if (placeholders > 0 && resolved === 0) return undefined;
+    const trimmed = text.trim();
+    return trimmed === "" ? undefined : trimmed;
 };
 
 export const getDirectionStyles = (feature: FeatureLike, directionField: DirectionField, resolution: number = 1): Style[] => {
