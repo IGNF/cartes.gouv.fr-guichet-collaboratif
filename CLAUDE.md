@@ -131,3 +131,9 @@ After coding:
 - Hardcode URLs — use `src/constants/urls.ts`.
 - Duplicate server state in Zustand.
 - Leave untranslated strings or `console.log` in committed code.
+
+## Working behaviour:
+
+- Delegate coding/review to sub-agent (Opus or Sonnet, based on difficulty/size).
+- Ask questions if needed.
+- Ask for access to Headless Chromium if needed. Test leads should always be logged/documented. 
