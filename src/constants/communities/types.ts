@@ -206,6 +206,7 @@ export interface Community {
     description: string;
     name: string;
     about: string;
+    editorial?: string | null;
     functionalities: string[];
     logoUrl: string;
     themes: CommunityTheme[];
