@@ -13,9 +13,10 @@ import { useCommunityStore, useContributionStore, useLocalStorageStore, useMapSt
 import LayerSwitcher from "geopf-extensions-openlayers/src/packages/Controls/LayerSwitcher/LayerSwitcher";
 import layerSwitcherControl from "./controls/layerSwitcherControl";
 import useGpConfig from "@/hooks/navigation/useGpConfig";
+import useHideLayersFromSwitcher from "@/hooks/navigation/layers/useHideLayersFromSwitcher";
 import GetAllLayers from "./layers";
 import { MapLayer, MapLayerSource } from "@/constants/communities/types";
-import { getLonLatFromPoint } from "@/constants/utils";
+import { getLonLatFromPoint, isDrawingLayer } from "@/constants/utils";
 import LayerSymbologyPanel from "./layers/legends/LayerSymbologyPanel";
 import SaveViewHandler from "./ViewHandler";
 import ReportDrawer from "../reports/ReportDrawer";
@@ -115,6 +116,9 @@ export default function MainMap() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (switcherRef.current as any)?._updateLayersOrder?.();
     }, []);
+
+    // Temporary sketch layer of the reports: kept out of the layer switcher
+    useHideLayersFromSwitcher(map, isDrawingLayer);
 
     const { data: cfg } = useGpConfig();
     useEffect(() => {

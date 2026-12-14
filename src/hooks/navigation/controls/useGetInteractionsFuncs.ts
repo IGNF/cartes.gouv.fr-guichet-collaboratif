@@ -983,6 +983,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
                     selectInteraction.setActive(false);
                 }
 
+                if (control.interaction === InteractionType.SELECT && mapWorkingLayer === REPORTS_LAYER_TYPE) return;
+
                 const interaction = getInteractionByType(control.interaction, control.target);
                 addInteractionToMap(interaction, map!);
             }

@@ -1,17 +1,21 @@
 import { InteractionType } from "@/constants/communities/types";
 import { InteractionsFuncsProps, InteractionsProps } from "@/constants/contributions/types";
 import { addInteractionToMap, removeInteractionFromMap } from "@/constants/contributions/utils";
+import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
 import { useMapStore } from "@/store";
 import { useRasterWorkingLayer } from "@/hooks/working-layer/useRasterWorkingLayer";
 
 import { useEffect } from "react";
 
 const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & InteractionsProps) => {
-    const { map, clickedControl } = useMapStore();
+    const { map, clickedControl, mapWorkingLayer } = useMapStore();
     const { isRasterLayer } = useRasterWorkingLayer();
 
     useEffect(() => {
-        const shouldManageInteraction = clickedControl?.interaction;
+        // Reports layer: select is a toolbar state only, reports are hovered/clicked through the map listeners
+        const isReportSelect = clickedControl?.interaction === InteractionType.SELECT && mapWorkingLayer === REPORTS_LAYER_TYPE;
+        if (isReportSelect && map) removeInteractionFromMap(InteractionType.SELECT, map);
+        const shouldManageInteraction = clickedControl?.interaction && !isReportSelect;
         let didAddInteractions = false;
         let handleBoxEnd: (() => void) | undefined;
 
@@ -53,7 +57,7 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
                 props.dragInteraction.setActive(false);
             }
         };
-    }, [clickedControl, map, isRasterLayer, props]);
+    }, [clickedControl, map, mapWorkingLayer, isRasterLayer, props]);
     return null;
 };
 

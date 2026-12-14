@@ -20,6 +20,7 @@ import Modify from "ol/interaction/Modify";
 import { CommunityReport, GeometryFeatueParams, PostThemeReport, ReportTheme, SketchFeatureType, SketchObject, Severity } from "./reports/types";
 import { Fill, Icon, Stroke, Style, Text } from "ol/style";
 import { Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon } from "ol/geom";
+import BaseLayer from "ol/layer/Base";
 import Layer from "ol/layer/Layer";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
@@ -112,6 +113,11 @@ export const isDrawingClickToolActive = (map: Map | null | undefined) => {
     return !!interaction && !(interaction instanceof Modify);
 };
 
+export const DRAWING_LAYER_ID = "drawing";
+
+// Layer created by the geopf Drawing control to host report sketches
+export const isDrawingLayer = (layer: BaseLayer) => (layer as BaseLayer & { gpResultLayerId?: string }).gpResultLayerId === DRAWING_LAYER_ID;
+
 export const ensureDrawingLayer = (map: Map | null | undefined): VectorSource | null => {
     const drawingControl = getDrawingControl(map);
     if (!drawingControl?.getLayer || !drawingControl.setLayer) return null;
@@ -125,7 +131,7 @@ export const ensureDrawingLayer = (map: Map | null | undefined): VectorSource | 
                 description: drawingControl.options.layerDescription?.description,
             },
         });
-        newLayer.gpResultLayerId = "drawing";
+        newLayer.gpResultLayerId = DRAWING_LAYER_ID;
         drawingControl.setLayer(newLayer);
         layer = drawingControl.getLayer();
     }
