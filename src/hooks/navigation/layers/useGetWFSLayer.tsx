@@ -14,7 +14,7 @@ import { declareComponentKeys, useTranslation } from "@/i18n";
 import { transformExtent } from "ol/proj";
 import { containsExtent, createEmpty, Extent, extend, getDifference, getHeight, getIntersection, getWidth } from "ol/extent";
 import { arrayToGeoJSON, getGeoJSONProps } from "@/constants/communities/utils";
-import { getDirectionStyles, getWebGLStyle } from "@/constants/styles";
+import { getDirectionStyles, getWebGLStyle, resolveLabelTemplate } from "@/constants/styles";
 import {
     COORD_EPSILON,
     FEATURE_TYPE_SELECTED_PROPERTY,
@@ -25,11 +25,12 @@ import {
     WFS_MAX_LOAD_EXTENTS,
     DEFAULT_ALERT_TIMEOUT,
 } from "@/constants";
+import { LABEL_DEFAULT_COLOR, WHITE_COLOR } from "@/constants/colors";
 import { getSourceRevision } from "@/constants/utils";
 import { ContributionType } from "@/constants/contributions/types";
 import { getFeatureBackendId } from "@/constants/contributions/utils";
 import VectorLayer from "ol/layer/Vector";
-import { Stroke, Style } from "ol/style";
+import { Fill, Stroke, Style } from "ol/style";
 import Text from "ol/style/Text";
 import { LayerGroupSource } from "@/classes/LayerGroupSource";
 import { ObjectEvent } from "ol/Object";
@@ -418,7 +419,13 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
     useEffect(() => {
         if (!geoservice.featureType) return;
         const typeLabelStyle = selectedStyle?.selectedStyle?.types![0];
-        if (typeLabelStyle?.labelMinZoom) wfsLayerLabels.setMinZoom(typeLabelStyle.labelMinZoom);
+        const labelMinZoom = typeLabelStyle?.labelMinZoom;
+        wfsLayerLabels.setMinZoom(typeof labelMinZoom === "number" && Number.isFinite(labelMinZoom) ? labelMinZoom : -Infinity);
+
+        const fontSize = typeLabelStyle?.fontSize && Number.isFinite(typeLabelStyle.fontSize) && typeLabelStyle.fontSize > 0 ? typeLabelStyle.fontSize : 12;
+        const labelFont = `${typeLabelStyle?.fontWeight || "normal"} ${fontSize}px ${typeLabelStyle?.fontFamily || "sans-serif"}`;
+        const labelFill = new Fill({ color: typeLabelStyle?.fontColor || LABEL_DEFAULT_COLOR });
+        const labelStroke = new Stroke({ color: WHITE_COLOR, width: 2 });
 
         wfsLayer.setStyle(getWebGLStyle(geoservice, featureTypeSelectedStyle));
         wfsLayerLabels.setStyle((ft, resolution) => {
@@ -426,19 +433,18 @@ function useGetWFSLayer(geoservice: CommunityGeoservice) {
 
             const styles: Style[] = [];
             if (typeLabelStyle?.label) {
-                const text = ft.get(typeLabelStyle.label.replace(/\${|}/g, "") as string);
-                if (text && text !== "null") {
+                const text = resolveLabelTemplate(typeLabelStyle.label, (field) => ft.get(field));
+                if (text) {
                     styles.push(
                         new Style({
                             text: new Text({
                                 text: text,
-                                font: `${typeLabelStyle?.fontWeight} ${typeLabelStyle?.fontSize}px ${typeLabelStyle?.fontFamily}`,
+                                font: labelFont,
                                 offsetX: typeLabelStyle?.labelXOffset,
                                 offsetY: typeLabelStyle?.labelYOffset,
-                                stroke: new Stroke({
-                                    color: "#fff",
-                                    width: 2,
-                                }),
+                                overflow: true,
+                                fill: labelFill,
+                                stroke: labelStroke,
                             }),
                         })
                     );

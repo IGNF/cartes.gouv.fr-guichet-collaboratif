@@ -4,7 +4,14 @@ import imgValid from "../img/reports/punaise_valid.png";
 import imgReject from "../img/reports/punaise_reject.png";
 import imgTest from "../img/reports/punaise_test.png";
 import { fromLonLat } from "ol/proj";
-import { AlertMessageType, CommunityGeoservice, CommunityTheme, FeatureTypeSelectedStyle, FeatureTypeStyle } from "./communities/types";
+import {
+    AlertMessageType,
+    CommunityGeoservice,
+    CommunityTheme,
+    FeatureTypeConditionOperators,
+    FeatureTypeSelectedStyle,
+    FeatureTypeStyle,
+} from "./communities/types";
 import Feature from "ol/Feature";
 import { Collection, Map } from "ol";
 import { Control } from "ol/control";
@@ -247,7 +254,7 @@ const applyStylePoint = (features: Feature[], newStyle: FeatureTypeStyle) => {
             if (type.condition && comparisonFunc) {
                 const typeCond = type.condition!["$and"] ? type.condition!["$and"]![0] : type.condition!["$or"]![0];
                 if (typeCond[conditionKey]) {
-                    let typeCondValue = typeCond[conditionKey]![condExpKey];
+                    let typeCondValue = (typeCond[conditionKey] as FeatureTypeConditionOperators)[condExpKey];
                     if (typeCondValue === null) return false;
                     if (Array.isArray(typeCondValue)) typeCondValue = typeCondValue[0];
                     if (typeCondValue === null) return false;
