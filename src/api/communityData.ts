@@ -158,6 +158,7 @@ async function getCommunityById(communityId: string, queryClient: QueryClient): 
         description: res.data.description,
         name: res.data.name,
         about: res.data.about,
+        editorial: res.data.editorial,
         functionalities: res.data.functionalities,
         logoUrl: res.data.logo_url,
         themes: res.data.attributes,
