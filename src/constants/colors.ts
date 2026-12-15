@@ -13,6 +13,9 @@ export const LABEL_DEFAULT_COLOR = "rgba(51, 51, 51, 1)";
 
 export const HIGHLIGHT_COLOR = "rgba(250, 250, 0, 1)";
 
+export const LINKED_OBJECT_HOVER_COLOR = "rgba(152,152,248, 1)";
+export const LINKED_OBJECT_HOVER_FILL_COLOR = "rgba(198,198,251, 1)";
+
 export const REPORT_PIN_COLORS: Record<string, string> = {
     submit: "rgba(11, 107, 167, 1)",
     pending: "rgba(255, 103, 27, 1)",

@@ -18,7 +18,7 @@ const isEditInteraction = (interaction: InteractionType | null | undefined): boo
  */
 const SnapInteractionEffect = (props: InteractionsProps) => {
     const { snapInteraction } = props;
-    const { map, clickedControl, mapWorkingLayer } = useMapStore();
+    const { map, clickedControl, mapWorkingLayer, linkedObjectPick } = useMapStore();
     const { communityLayers } = useCommunityStore();
 
     const currentCommunityLayer = useMemo(
@@ -26,7 +26,7 @@ const SnapInteractionEffect = (props: InteractionsProps) => {
         [communityLayers, mapWorkingLayer]
     );
 
-    const needToSnap = Boolean(currentCommunityLayer?.snapto && isEditInteraction(clickedControl?.interaction));
+    const needToSnap = Boolean(currentCommunityLayer?.snapto && isEditInteraction(clickedControl?.interaction) && !linkedObjectPick);
 
     const needToSnapRef = useRef(needToSnap);
     const isShiftPressedRef = useRef(false);

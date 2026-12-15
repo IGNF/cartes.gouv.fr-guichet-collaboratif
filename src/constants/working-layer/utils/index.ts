@@ -7,11 +7,31 @@ import { AutomaticFieldType, AutomaticFieldContext, AutomaticRemoteLookups } fro
 
 import { getReverseGeocodeInfo, getCadastreFromCoords, getAltitudeFromCoords } from "@/api/geocodageData";
 import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY } from "@/constants";
-import { CommunityGeoservice, FeatureTypeColumn, OperatorType } from "@/constants/communities/types";
+import { CommunityGeoservice, FeatureTypeColumn, FeatureTypeColumnTargetTable, OperatorType } from "@/constants/communities/types";
 import { BuildFilterResponse, GroupSearch, RuleSearch } from "@/constants/savedSearches/types";
 
+const LINKED_IDS_SEPARATOR = "/";
 const DEFAULT_MAP_PROJECTION = "EPSG:3857";
 const round = (value: number, factor: number) => Math.round(value * factor) / factor;
+
+export type LinkColumn = FeatureTypeColumn & { target_table: FeatureTypeColumnTargetTable };
+
+export const getLinkColumns = (columns?: FeatureTypeColumn[]): LinkColumn[] => (columns ?? []).filter((col): col is LinkColumn => !!col.target_table);
+
+// Ids stored in a link column, BD_UNI nice format : ID1/ID2/...
+export const parseLinkedIds = (value: unknown): string[] =>
+    typeof value === "string"
+        ? [
+              ...new Set(
+                  value
+                      .split(LINKED_IDS_SEPARATOR)
+                      .map((id) => id.trim())
+                      .filter((id) => !!id)
+              ),
+          ]
+        : [];
+
+export const formatLinkedIds = (ids: string[]): string => ids.join(LINKED_IDS_SEPARATOR);
 
 export const isAutomaticFieldType = (value: unknown): value is AutomaticFieldType => Object.values(AutomaticFieldType).includes(value as AutomaticFieldType);
 

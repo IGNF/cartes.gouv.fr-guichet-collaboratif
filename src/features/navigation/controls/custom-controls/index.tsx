@@ -9,6 +9,7 @@ import CenterReportControl from "./CenterReportControl";
 import AddOrRemoveSnapInteraction from "./interactions/AddOrRemoveSnapInteraction";
 import useGetInteractionsFuncs from "@/hooks/navigation/controls/useGetInteractionsFuncs";
 import AddOrRemoveMapControlInteraction from "./interactions/AddOrRemoveMapControlInteraction";
+import LinkedObjectPickInteraction from "./interactions/LinkedObjectPickInteraction";
 import useGetInteractions from "@/hooks/navigation/controls/useGetInteractions";
 import { CustomControlItem, InteractionType } from "@/constants/communities/types";
 import { FeatureTypeFormActionMode } from "@/constants/contributions/types";
@@ -21,7 +22,7 @@ import { MergeKeepIndex } from "@/constants/contributions/types";
 import SearchObjectsModal from "@/features/working-layer/modal/searchObjects/SearchObjectsModal";
 import ExportMapModal from "./ExportMapModal";
 import NamedPositionModal from "../NamedPositionModal";
-import useKeyEvent from "@/hooks/useKeyEvent";
+import useKeyEvent, { isEditableTarget } from "@/hooks/useKeyEvent";
 import useCloseReportDrawer from "@/hooks/reports/useCloseReportDrawer";
 import MapOverlayPortal from "@/components/Layout/MapOverlayPortal";
 import { MapOverlaySlot } from "@/constants/navigation/mapOverlaySlots";
@@ -172,10 +173,6 @@ const CustomControls = () => {
         [interactionsFuncs]
     );
 
-    const isEditableTarget = useCallback((target: EventTarget | null) => {
-        return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
-    }, []);
-
     useIsModalOpen(confirmMultipleDeselectionModal, {
         onConceal: () => {
             pendingControlChange.current = null;
@@ -237,7 +234,6 @@ const CustomControls = () => {
                 controlsList,
                 confirmMultipleObjectsActionModal,
                 interactionsFuncs,
-                isEditableTarget,
             ]
         )
     );
@@ -259,6 +255,7 @@ const CustomControls = () => {
             </MapOverlayPortal>
             <AddOrRemoveMapControlInteraction {...interactionsFuncs} {...interactions} />
             <AddOrRemoveSnapInteraction {...interactions} />
+            <LinkedObjectPickInteraction />
             <ConfirmMultipleDeselection onConfirm={handleConfirmUnSelectMultiple} />
             <SearchObjectsModal />
             <ConfirmMultipleObjectsActionModal action={FeatureTypeFormActionMode.DELETE} onConfirm={handleConfirmDeleteMultiple} />

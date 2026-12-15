@@ -2,11 +2,13 @@ import { FEATURE_TYPE_DATA_PROPERTY, FEATURE_TYPE_GEOSERVICE_PROPERTY, FEATURE_T
 import { FeatureTypeMode } from "@/constants/contributions/types";
 import { CommunityGeoservice, FeatureTypeColumn } from "@/constants/communities/types";
 import { jsonToHtmlList } from "@/constants/communities/utils";
+import { parseLinkedIds } from "@/constants/working-layer/utils";
 import { useTranslation } from "@/i18n";
 import { useContributionStore, useMapStore } from "@/store";
 import Table from "@codegouvfr/react-dsfr/Table";
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import { FeatureTypeFormHeader } from "./FeatureTypeFormHeader";
+import LinkedObjectTags from "./LinkedObjectTags";
 import VectorLayer from "ol/layer/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
 import { EventTypes } from "ol/Observable";
@@ -83,9 +85,13 @@ const ShowFeatureTypeForm = ({ isEditAuthorised, onClose }: ShowFeatureTypeFormP
         () =>
             columns.map((col) => {
                 const title = col.title;
-                let value: ReactNode = (pointData?.[col.name] ?? col.default_value) as ReactNode;
+                const rawValue = pointData?.[col.name] ?? col.default_value;
+                let value: ReactNode = rawValue as ReactNode;
+                const linkedIds = col.target_table ? parseLinkedIds(rawValue) : [];
 
-                if (value === null || value === undefined) {
+                if (linkedIds.length) {
+                    value = <LinkedObjectTags ids={linkedIds} layerTitle={col.target_table?.title} />;
+                } else if (value === null || value === undefined) {
                     value = t("value_empty");
                 } else if (typeof value === "boolean") {
                     value = value ? t("value_yes") : t("value_no");
@@ -111,7 +117,11 @@ const ShowFeatureTypeForm = ({ isEditAuthorised, onClose }: ShowFeatureTypeFormP
                         <span>{title}</span>
                     ),
 
-                    <span className={typeof value === "string" && value.includes("vide") ? "feature-type-form-table_null_value" : ""}>{value ?? ""}</span>,
+                    linkedIds.length ? (
+                        value
+                    ) : (
+                        <span className={typeof value === "string" && value.includes("vide") ? "feature-type-form-table_null_value" : ""}>{value ?? ""}</span>
+                    ),
                 ];
             }),
         [columns, pointData, t]

@@ -66,6 +66,8 @@ export type ComponentKey =
     | import("../features/working-layer/forms/locale/EditFeatureTypeForm.locale").I18n
     | import("../features/working-layer/forms/locale/FeatureTypeFormActions.locale").I18n
     | import("../features/working-layer/forms/locale/FeatureTypeFormFields.locale").I18n
+    | import("../features/working-layer/forms/locale/LinkedObjectTags.locale").I18n
+    | import("../features/working-layer/forms/locale/LinkedObjectsField.locale").I18n
     | import("../features/working-layer/forms/locale/FeatureTypeFormHeader.locale").I18n
     | import("../features/working-layer/forms/locale/FeatureTypeFormAutomatic.locale").I18n
     | import("../features/working-layer/forms/locale/ConfirmMultipleObjectsActionModal.locale").I18n
@@ -84,6 +86,7 @@ export type ComponentKey =
     | import("../hooks/reports/locale/useDeleteReport.locale").I18n
     | import("../features/reports/locale/ConfirmFarReportModal.locale").I18n
     | import("../hooks/working-layer/locale/useFeatureTypeValidation.locale").I18n
+    | import("../hooks/working-layer/locale/useLinkedObjectsValidation.locale").I18n
     | import("../hooks/working-layer/locale/useContributionAuthorisation.locale").I18n
     | import("../hooks/working-layer/locale/useOperatorList.locale").I18n
     | import("../hooks/working-layer/locale/useFeatureFormGuard.locale").I18n

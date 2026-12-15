@@ -19,6 +19,7 @@ import { FeatureTypeMode } from "@/constants/contributions/types";
 import { CommunityGeoservice, FeatureTypeColumn } from "@/constants/communities/types";
 import { useFeatureTypeValidation } from "@/hooks/working-layer/useFeatureTypeValidation";
 import { useFeatureTypeForm } from "@/hooks/working-layer/useFeatureTypeForm";
+import { useLinkedObjectsValidation } from "@/hooks/working-layer/useLinkedObjectsValidation";
 import { useFeatureTypeActions } from "@/hooks/working-layer/useFeatureTypeActions";
 import { FeatureTypeFormHeader } from "./FeatureTypeFormHeader";
 import { FeatureTypeFormFields } from "./FeatureTypeFormFields";
@@ -65,7 +66,26 @@ const EditFeatureTypeForm = ({ isEditAuthorised, onClose }: EditFeatureTypeFormP
 
     const { validationErrors, setValidationErrors, validateField, validateAll } = useFeatureTypeValidation();
 
-    const { formData, updateField } = useFeatureTypeForm(pointData, columns, validateField, setValidationErrors);
+    const { formData, manualLinkedIds, updateField } = useFeatureTypeForm(pointData, columns, validateField, setValidationErrors);
+
+    const { linkErrors, missingLinkedIds, isCheckingLinks, validateLinks } = useLinkedObjectsValidation(columns, formData, manualLinkedIds);
+
+    // A field constraint error takes precedence over an unknown linked object
+    const fieldErrors = useMemo(() => {
+        const errors = { ...validationErrors };
+        Object.entries(linkErrors).forEach(([name, error]) => {
+            errors[name] = errors[name] || error;
+        });
+        return errors;
+    }, [validationErrors, linkErrors]);
+
+    const validateAllWithLinks = useCallback(
+        (columnsToValidate: FeatureTypeColumn[], data: typeof formData) => {
+            const isValid = validateAll(columnsToValidate, data);
+            return validateLinks(columnsToValidate) && isValid;
+        },
+        [validateAll, validateLinks]
+    );
 
     const columnsToValidate = useMemo(() => (selectedObjects.length > 1 ? columnsToModify : columns), [selectedObjects.length, columnsToModify, columns]);
 
@@ -113,7 +133,7 @@ const EditFeatureTypeForm = ({ isEditAuthorised, onClose }: EditFeatureTypeFormP
         clickableLayer,
         formData,
         columns: columnsToValidate,
-        validateAll,
+        validateAll: validateAllWithLinks,
         onSuccess: handleSuccess,
     });
 
@@ -192,7 +212,8 @@ const EditFeatureTypeForm = ({ isEditAuthorised, onClose }: EditFeatureTypeFormP
                 <FeatureTypeFormFields
                     columns={columns}
                     formData={formData}
-                    validationErrors={validationErrors}
+                    validationErrors={fieldErrors}
+                    missingLinkedIds={missingLinkedIds}
                     updateField={updateField}
                     idName={geoserviceData?.idName || "id"}
                 />
@@ -203,7 +224,7 @@ const EditFeatureTypeForm = ({ isEditAuthorised, onClose }: EditFeatureTypeFormP
                     onSave={() => handleSave()}
                     onDelete={() => handleDelete()}
                     onCancel={guardedClose}
-                    isSaveDisabled={isCalculatingAutomatic}
+                    isSaveDisabled={isCalculatingAutomatic || isCheckingLinks}
                 />
             </div>
         </div>

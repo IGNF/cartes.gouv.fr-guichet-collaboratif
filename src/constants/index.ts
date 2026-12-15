@@ -16,6 +16,7 @@ export const SOURCE_REVISION_PROPERTY = "revision";
 export const SOURCE_PENDING_SWAP_PROPERTY = "pendingSwap";
 
 export const HIT_DETECTION_TOLERENCE = 1;
+export const TOOLTIP_HIT_TEST_DELAY = 30;
 export const POINTER_HIT_DETECTION_TOLERENCE = 6;
 export const COORD_EPSILON = 0.01;
 
@@ -32,6 +33,8 @@ export const DEFAULT_COMMUNITY_MIN_ZOOM = 4;
 export const DEFAULT_COMMUNITY_MAX_ZOOM = 20;
 
 export const SAVED_SEARCHES_PREFIX = "saved_searches_";
+
+export const LINKED_OBJECTS_QUERY_KEY = "LINKED_OBJECTS";
 
 export enum TRAFFIC_FLOW_DIRECTION {
     ALL = "Double sens",

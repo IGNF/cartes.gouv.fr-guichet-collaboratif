@@ -16,13 +16,14 @@ interface Props {
 }
 
 const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
-    const { map, mapWorkingLayer, clickedControl, setClickedMapFeature, setFeatureInfo, setClickableFeatures } = useMapStore();
+    const { map, mapWorkingLayer, clickedControl, linkedObjectPick, setClickedMapFeature, setFeatureInfo, setClickableFeatures } = useMapStore();
     const { communityLayers } = useCommunityStore();
     const { reports, selectedReport, editReport, selectedFeatures, setSelectedReport, setSelectedFeatures, drawerOpened } = useReportStore();
 
     const tooltipRef = useRef<HTMLDivElement | null>(null);
     const overlayRef = useRef<Overlay | null>(null);
     const hoveredFeatureRef = useRef<Feature | null>(null);
+    const hitTestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const { isRasterLayer, isRasterLayerQueryable } = useRasterWorkingLayer();
 
@@ -59,6 +60,10 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     }, [map]);
 
     const clearHoverState = useCallback(() => {
+        if (hitTestTimerRef.current) {
+            clearTimeout(hitTestTimerRef.current);
+            hitTestTimerRef.current = null;
+        }
         if (hoveredFeatureRef.current) {
             hoveredFeatureRef.current.unset(FEATURE_TYPE_HOVER_PROPERTY, true);
             hoveredFeatureRef.current = null;
@@ -87,6 +92,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     const isNotClickable = useMemo(
         () =>
             !!(
+                linkedObjectPick ||
                 (clickedControl &&
                     clickedControl.interaction !== InteractionType.SELECT &&
                     clickedControl.interaction !== InteractionType.REMOVE &&
@@ -98,7 +104,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
                 selectedFeatures?.find((f) => f?.get("new")) ||
                 (!currentGeoservice?.featureType && !isRasterLayerQueryable && mapWorkingLayer !== REPORTS_LAYER_TYPE)
             ),
-        [clickedControl, editReport, selectedFeatures, currentGeoservice, isRasterLayerQueryable, mapWorkingLayer]
+        [linkedObjectPick, clickedControl, editReport, selectedFeatures, currentGeoservice, isRasterLayerQueryable, mapWorkingLayer]
     );
 
     const shortestPathNetwork = useMemo(() => {
@@ -143,6 +149,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
         selectedFeatures,
         currentGeoservice,
         clearHoverState,
+        hitTestTimerRef,
         hoveredFeatureRef,
         overlayRef,
         tooltipRef,
