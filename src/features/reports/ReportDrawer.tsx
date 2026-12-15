@@ -1,10 +1,9 @@
 import { useCallback, useEffect } from "react";
 import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
-import Layer from "ol/layer/Layer";
 import VectorSource from "ol/source/Vector";
-import { useCommunityStore, useLocalStorageStore, useMapStore, useModalStore, useReportStore, useUserStore } from "@/store";
+import { useLocalStorageStore, useMapStore, useModalStore, useReportStore, useUserStore } from "@/store";
 import { hasReportParams, REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
-import { getCenterReportMessage, handleShowOnMap, setDrawingSketchMarkers, showCenterReportButtons, STATUS_NOT_ALLOWED } from "@/constants/utils";
+import { handleShowOnMap, setDrawingSketchMarkers, STATUS_NOT_ALLOWED } from "@/constants/utils";
 import { clearClusterStyles } from "@/constants/reports/utils/cluster";
 import { CommunityReport, ParamsReport, toolNames } from "@/constants/reports/types";
 import DrawerComponent from "@/components/DrawerComponent";
@@ -21,7 +20,7 @@ import { getCommunityReportById } from "@/api/reportsData";
 import { useSearchParams, useNavigate } from "react-router";
 import useKeyEvent from "@/hooks/useKeyEvent";
 import { CommunityRole } from "@/constants/user/types";
-import useSketchDiscardGuard from "@/hooks/reports/useSketchDiscardGuard";
+import useCloseReportDrawer from "@/hooks/reports/useCloseReportDrawer";
 
 const ReportDrawer = () => {
     const { user, role } = useUserStore();
@@ -32,7 +31,6 @@ const ReportDrawer = () => {
         selectedReport,
         setEditReport,
         setSelectedReport,
-        setSelectedFeatures,
         drawerOpened,
         setDrawerOpened,
         tableDrawerOpened,
@@ -44,8 +42,7 @@ const ReportDrawer = () => {
 
     const { localStorageData } = useLocalStorageStore();
 
-    const { map, setClickedControl, clickedTool, setClickedTool } = useMapStore();
-    const { alertMessages, removeAlertMessage } = useCommunityStore();
+    const { map, setClickedControl } = useMapStore();
 
     const reportClusterLayer = map?.getAllLayers().find((layer) => layer.get("type") === REPORTS_LAYER_TYPE && layer.getSource() instanceof VectorSource);
     const reportClusterSource = reportClusterLayer?.getSource() as VectorSource;
@@ -53,52 +50,7 @@ const ReportDrawer = () => {
     const { t } = useTranslation({ ReportDrawer });
     const [searchParams] = useSearchParams();
 
-    const releaseReportTools = useCallback(() => {
-        const activeToolBtn = document.querySelector(`button[id*="drawing-tool-"].drawing-tool-active`) as HTMLButtonElement | null;
-        activeToolBtn?.click();
-        if (clickedTool?.clicked && clickedTool.name) {
-            setClickedTool({ name: clickedTool.name, clicked: false });
-        }
-
-        const isNotified = getCenterReportMessage(alertMessages);
-        if (isNotified) {
-            removeAlertMessage(isNotified.id);
-        }
-    }, [alertMessages, clickedTool, setClickedTool, removeAlertMessage]);
-
-    const handleCloseDrawer = useCallback(() => {
-        if (!selectedReport) {
-            const drawingLayer = map?.getAllLayers().find((layer: Layer & { gpResultLayerId?: string }) => layer.gpResultLayerId === "drawing");
-            const drawingSource = drawingLayer?.getSource() as VectorSource;
-            if (drawingSource) {
-                const newFeatures = drawingSource?.getFeatures()?.filter((f) => f.get("new")) || [];
-                drawingSource.removeFeatures(newFeatures);
-            }
-        } else {
-            const reportLayer = map?.getAllLayers().find((layer) => layer.get("type") === REPORTS_LAYER_TYPE);
-            const reportSource = reportLayer?.getSource() as VectorSource;
-            const clusterFeatures = reportSource
-                ?.getFeatures()
-                .map((f) => f.get("features") || f)
-                .flat();
-            const reportFeatures = clusterFeatures.filter((fc) => fc && !fc.get("main") && fc.get("reportData")?.id === selectedReport.id);
-
-            reportSource?.removeFeatures(reportFeatures);
-        }
-
-        releaseReportTools();
-
-        showCenterReportButtons(false);
-        setDrawingSketchMarkers(map, false);
-        setDrawerOpened(false);
-        setEditReport(false);
-        setTableDrawerOpened(false);
-        setSelectedReport(null);
-        setSelectedFeatures([]);
-    }, [selectedReport, releaseReportTools, setDrawerOpened, setEditReport, setTableDrawerOpened, setSelectedReport, setSelectedFeatures, map]);
-
-    const guardSketchDiscard = useSketchDiscardGuard();
-    const requestCloseDrawer = useCallback(() => guardSketchDiscard(handleCloseDrawer), [guardSketchDiscard, handleCloseDrawer]);
+    const { releaseReportTools, handleCloseDrawer, requestCloseDrawer } = useCloseReportDrawer();
     const { confirmDiscardSketchModal } = useModalStore();
     const isDiscardSketchModalOpen = useIsModalOpen(confirmDiscardSketchModal);
 

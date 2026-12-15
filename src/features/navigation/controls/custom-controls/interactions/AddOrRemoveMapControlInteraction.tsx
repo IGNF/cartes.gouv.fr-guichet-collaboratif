@@ -1,13 +1,14 @@
 import { InteractionType } from "@/constants/communities/types";
 import { InteractionsFuncsProps, InteractionsProps } from "@/constants/contributions/types";
 import { addInteractionToMap, removeInteractionFromMap } from "@/constants/contributions/utils";
+import { REPORTS_LAYER_TYPE } from "@/constants/reports/utils";
 import { useMapStore } from "@/store";
 import { useRasterWorkingLayer } from "@/hooks/working-layer/useRasterWorkingLayer";
 
 import { useEffect } from "react";
 
 const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & InteractionsProps) => {
-    const { map, clickedControl: activeControl, linkedObjectPick } = useMapStore();
+    const { map, clickedControl: activeControl, linkedObjectPick, mapWorkingLayer } = useMapStore();
     // Picking linked objects on the map suspends the active tool
     const clickedControl = linkedObjectPick ? null : activeControl;
     const { isRasterLayer } = useRasterWorkingLayer();
@@ -15,7 +16,10 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
     const { getInteractionByType, dragInteraction, dragInteractionFunc, splitLineInteractionFuncEnd, splitLineInteractionFuncPointer } = props;
 
     useEffect(() => {
-        const shouldManageInteraction = clickedControl?.interaction;
+        // Reports layer: select is a toolbar state only, reports are hovered/clicked through the map listeners
+        const isReportSelect = clickedControl?.interaction === InteractionType.SELECT && mapWorkingLayer === REPORTS_LAYER_TYPE;
+        if (isReportSelect && map) removeInteractionFromMap(InteractionType.SELECT, map);
+        const shouldManageInteraction = clickedControl?.interaction && !isReportSelect;
         let didAddInteractions = false;
         let handleBoxEnd: (() => void) | undefined;
 
@@ -60,6 +64,7 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
     }, [
         clickedControl,
         map,
+        mapWorkingLayer,
         isRasterLayer,
         getInteractionByType,
         dragInteraction,

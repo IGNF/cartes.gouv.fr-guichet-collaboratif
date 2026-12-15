@@ -4,7 +4,14 @@ import imgValid from "../img/reports/punaise_valid.png";
 import imgReject from "../img/reports/punaise_reject.png";
 import imgTest from "../img/reports/punaise_test.png";
 import { fromLonLat } from "ol/proj";
-import { AlertMessageType, CommunityGeoservice, CommunityTheme, FeatureTypeSelectedStyle, FeatureTypeStyle } from "./communities/types";
+import {
+    AlertMessageType,
+    CommunityGeoservice,
+    CommunityTheme,
+    FeatureTypeConditionOperators,
+    FeatureTypeSelectedStyle,
+    FeatureTypeStyle,
+} from "./communities/types";
 import Feature from "ol/Feature";
 import { Collection, Map } from "ol";
 import { Control } from "ol/control";
@@ -13,6 +20,7 @@ import Modify from "ol/interaction/Modify";
 import { CommunityReport, GeometryFeatueParams, PostThemeReport, ReportTheme, SketchFeatureType, SketchObject, Severity } from "./reports/types";
 import { Fill, Icon, Stroke, Style, Text } from "ol/style";
 import { Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon } from "ol/geom";
+import BaseLayer from "ol/layer/Base";
 import Layer from "ol/layer/Layer";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
@@ -105,6 +113,11 @@ export const isDrawingClickToolActive = (map: Map | null | undefined) => {
     return !!interaction && !(interaction instanceof Modify);
 };
 
+export const DRAWING_LAYER_ID = "drawing";
+
+// Layer created by the geopf Drawing control to host report sketches
+export const isDrawingLayer = (layer: BaseLayer) => (layer as BaseLayer & { gpResultLayerId?: string }).gpResultLayerId === DRAWING_LAYER_ID;
+
 export const ensureDrawingLayer = (map: Map | null | undefined): VectorSource | null => {
     const drawingControl = getDrawingControl(map);
     if (!drawingControl?.getLayer || !drawingControl.setLayer) return null;
@@ -118,7 +131,7 @@ export const ensureDrawingLayer = (map: Map | null | undefined): VectorSource | 
                 description: drawingControl.options.layerDescription?.description,
             },
         });
-        newLayer.gpResultLayerId = "drawing";
+        newLayer.gpResultLayerId = DRAWING_LAYER_ID;
         drawingControl.setLayer(newLayer);
         layer = drawingControl.getLayer();
     }
@@ -247,7 +260,7 @@ const applyStylePoint = (features: Feature[], newStyle: FeatureTypeStyle) => {
             if (type.condition && comparisonFunc) {
                 const typeCond = type.condition!["$and"] ? type.condition!["$and"]![0] : type.condition!["$or"]![0];
                 if (typeCond[conditionKey]) {
-                    let typeCondValue = typeCond[conditionKey]![condExpKey];
+                    let typeCondValue = (typeCond[conditionKey] as FeatureTypeConditionOperators)[condExpKey];
                     if (typeCondValue === null) return false;
                     if (Array.isArray(typeCondValue)) typeCondValue = typeCondValue[0];
                     if (typeCondValue === null) return false;
