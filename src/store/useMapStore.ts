@@ -81,7 +81,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         set((state) => ({ mapWorkingLayer: layerName, linkedObjectPick: layerName === state.mapWorkingLayer ? state.linkedObjectPick : null }));
     },
     setClickableFeatures: (features) => set({ clickableFeatures: features }),
-    setClickedControl: (control) => set({ clickedControl: control }),
+    setClickedControl: (control) => set((state) => (control === state.clickedControl ? state : { clickedControl: control, linkedObjectPick: null })),
     setShowMapWorkingLayerSelect: (show) => set({ showMapWorkingLayerSelect: show }),
     setShowCenterReportButtons: (show) => set({ showCenterReportButtons: show }),
     setNamedPositionCandidate: (candidate) => set({ namedPositionCandidate: candidate }),

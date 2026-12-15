@@ -1132,7 +1132,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
         const pasteHandler = (event: Event | BaseEvent) => {
             const coordinate = (event as BaseEvent & { coordinate?: Coordinate }).coordinate;
-            if (!coordinate) return;
+            if (!coordinate || isPickingLinkedObjects()) return;
             pasteAtCoordinate(coordinate);
         };
 
@@ -1157,7 +1157,14 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
         const removeVertexHandler = (event: Event | BaseEvent) => {
             const { coordinate, feature } = event as BaseEvent & { coordinate?: Coordinate; feature?: Feature };
-            if (!coordinate || !feature || clickedControl?.interaction !== InteractionType.MODIFY || !modifyFeatures.getArray().includes(feature)) return;
+            if (
+                isPickingLinkedObjects() ||
+                !coordinate ||
+                !feature ||
+                clickedControl?.interaction !== InteractionType.MODIFY ||
+                !modifyFeatures.getArray().includes(feature)
+            )
+                return;
 
             const targetModifyInteraction = new Modify({ features: new Collection([feature]) });
             targetModifyInteraction.on("modifystart", modifyInteractionFuncStart);

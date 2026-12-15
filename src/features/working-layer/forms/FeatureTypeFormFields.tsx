@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { getUid } from "ol";
 import Table from "@codegouvfr/react-dsfr/Table";
 import Tooltip from "@codegouvfr/react-dsfr/Tooltip";
 import Input from "@codegouvfr/react-dsfr/Input";
@@ -7,7 +8,7 @@ import Checkbox from "@codegouvfr/react-dsfr/Checkbox";
 import { Upload } from "@codegouvfr/react-dsfr/Upload";
 import { FeatureTypeColumn } from "@/constants/communities/types";
 import { useTranslation } from "@/i18n";
-import { useContributionStore } from "@/store";
+import { useContributionStore, useMapStore } from "@/store";
 import { FeatureTypeMode } from "@/constants/contributions/types";
 import { normalizeColumnEnum } from "@/constants/communities/utils";
 import { parseLinkedIds } from "@/constants/working-layer/utils";
@@ -26,6 +27,7 @@ interface FeatureTypeFormFieldsProps {
 export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ columns, formData, validationErrors, missingLinkedIds, updateField, idName }) => {
     const { selectedObjects, featureTypeMode, columnsToModify, setColumnsToModify } = useContributionStore();
     const { t } = useTranslation({ FeatureTypeFormFields });
+    const clickedMapFeature = useMapStore((state) => state.clickedMapFeature);
 
     const showTitleCellCheckbox = useMemo(() => featureTypeMode === FeatureTypeMode.EDIT && selectedObjects.length > 1, [featureTypeMode, selectedObjects]);
 
@@ -89,13 +91,14 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
 
                     const targetTable = col.target_table;
 
-                    if (targetTable && isReadOnly) {
+                    if (targetTable && isReadOnly && col.type.toLowerCase() === "string") {
                         valueCell = <LinkedObjectTags ids={parseLinkedIds(v)} layerTitle={targetTable.title} />;
                     } else if (isReadOnly) {
                         valueCell = <span>{String(v ?? "")}</span>;
                     } else if (targetTable && col.type.toLowerCase() === "string") {
                         valueCell = (
                             <LinkedObjectsField
+                                key={clickedMapFeature ? getUid(clickedMapFeature) : undefined}
                                 column={{ ...col, target_table: targetTable }}
                                 value={v}
                                 error={error}
@@ -250,7 +253,19 @@ export const FeatureTypeFormFields: React.FC<FeatureTypeFormFieldsProps> = ({ co
                         </div>,
                     ];
                 }),
-        [columns, formData, validationErrors, missingLinkedIds, showTitleCellCheckbox, columnsToModify, updateField, handleCheckboxChange, t, idName]
+        [
+            columns,
+            formData,
+            validationErrors,
+            missingLinkedIds,
+            showTitleCellCheckbox,
+            columnsToModify,
+            updateField,
+            handleCheckboxChange,
+            t,
+            idName,
+            clickedMapFeature,
+        ]
     );
 
     return <Table bordered fixed className="feature-type-form-table" data={dataColumns} />;

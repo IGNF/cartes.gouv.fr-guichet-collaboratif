@@ -6,6 +6,7 @@ import { Pixel } from "ol/pixel";
 import { getNearestFeatureAtPixel } from "@/constants/navigation/hitDetection";
 import { linkedObjectHoverStyle } from "@/constants/styles";
 import useShowMapLayer from "@/hooks/navigation/layers/useShowMapLayer";
+import { isEditableTarget } from "@/hooks/useKeyEvent";
 import useHighlightOverlay from "@/hooks/working-layer/useHighlightOverlay";
 import useLinkedTargetLayer, { getLinkedObjectId } from "@/hooks/working-layer/useLinkedTargetLayer";
 import { useMapStore } from "@/store";
@@ -71,8 +72,9 @@ export default function LinkedObjectPickInteraction() {
             setHoveredFeature(undefined);
         };
 
-        // Capture phase: Escape must only end the pick mode, not also close the form (map key handlers)
+        // Capture phase: Escape must only end the pick mode, not also close the form; Delete must not delete the edited object (map key handlers)
         const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Delete" && !isEditableTarget(e.target)) e.stopPropagation();
             if (e.key !== "Escape") return;
             e.stopPropagation();
             setLinkedObjectPick(null);
