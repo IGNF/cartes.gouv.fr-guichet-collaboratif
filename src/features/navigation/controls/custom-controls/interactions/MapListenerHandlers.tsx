@@ -23,6 +23,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     const tooltipRef = useRef<HTMLDivElement | null>(null);
     const overlayRef = useRef<Overlay | null>(null);
     const hoveredFeatureRef = useRef<Feature | null>(null);
+    const hitTestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const { isRasterLayer, isRasterLayerQueryable } = useRasterWorkingLayer();
 
@@ -59,6 +60,10 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     }, [map]);
 
     const clearHoverState = useCallback(() => {
+        if (hitTestTimerRef.current) {
+            clearTimeout(hitTestTimerRef.current);
+            hitTestTimerRef.current = null;
+        }
         if (hoveredFeatureRef.current) {
             hoveredFeatureRef.current.unset(FEATURE_TYPE_HOVER_PROPERTY, true);
             hoveredFeatureRef.current = null;
@@ -144,6 +149,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
         selectedFeatures,
         currentGeoservice,
         clearHoverState,
+        hitTestTimerRef,
         hoveredFeatureRef,
         overlayRef,
         tooltipRef,
