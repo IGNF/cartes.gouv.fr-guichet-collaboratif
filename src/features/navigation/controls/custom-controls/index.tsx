@@ -9,6 +9,7 @@ import CenterReportControl from "./CenterReportControl";
 import AddOrRemoveSnapInteraction from "./interactions/AddOrRemoveSnapInteraction";
 import useGetInteractionsFuncs from "@/hooks/navigation/controls/useGetInteractionsFuncs";
 import AddOrRemoveMapControlInteraction from "./interactions/AddOrRemoveMapControlInteraction";
+import LinkedObjectPickInteraction from "./interactions/LinkedObjectPickInteraction";
 import useGetInteractions from "@/hooks/navigation/controls/useGetInteractions";
 import { CustomControlItem, InteractionType } from "@/constants/communities/types";
 import { FeatureTypeFormActionMode } from "@/constants/contributions/types";
@@ -246,6 +247,7 @@ const CustomControls = () => {
             </MapOverlayPortal>
             <AddOrRemoveMapControlInteraction {...interactionsFuncs} {...interactions} />
             <AddOrRemoveSnapInteraction {...interactions} />
+            <LinkedObjectPickInteraction />
             <ConfirmMultipleDeselection onConfirm={handleConfirmUnSelectMultiple} />
             <SearchObjectsModal />
             <ConfirmMultipleObjectsActionModal action={FeatureTypeFormActionMode.DELETE} onConfirm={handleConfirmDeleteMultiple} />

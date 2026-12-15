@@ -1,4 +1,11 @@
-import { CommunityGeoservice, FeatureTypeColumn, FeatureTypeIds, FeatureTypeStyleItemData, GeoserviceFeatureTypeProp } from "@/constants/communities/types";
+import {
+    CommunityGeoservice,
+    FeatureTypeColumn,
+    FeatureTypeColumnTargetTable,
+    FeatureTypeIds,
+    FeatureTypeStyleItemData,
+    GeoserviceFeatureTypeProp,
+} from "@/constants/communities/types";
 import { DATABASE_API_URL } from "@/constants/urls";
 import { getAxiosApi } from ".";
 import { featureDefaultStyle } from "@/constants/styles";
@@ -29,6 +36,10 @@ const inferGeometryType = (geometryColumn: FeatureTypeColumn): GeoserviceFeature
     return geomType;
 };
 
+// The API embeds the whole target table: only keep what identifies and queries it
+const mapTargetTable = (targetTable?: FeatureTypeColumnTargetTable | null): FeatureTypeColumnTargetTable | null =>
+    targetTable ? { id: targetTable.id, name: targetTable.name, title: targetTable.title, id_name: targetTable.id_name, wfs: targetTable.wfs } : null;
+
 const mapColumns = (columns: FeatureTypeColumn[]) =>
     columns.map((col) => {
         return {
@@ -51,6 +62,7 @@ const mapColumns = (columns: FeatureTypeColumn[]) =>
             queryable: col.queryable,
             automatic: col.automatic,
             formula: col.formula,
+            target_table: mapTargetTable(col.target_table),
         };
     });
 
@@ -234,6 +246,27 @@ export const searchFilteredObjects = async (
     if (!Array.isArray(data)) throw Error(data.message);
 
     return data;
+};
+
+const LINKED_OBJECTS_TIMEOUT = 10 * 1000;
+
+export const getExistingLinkedObjectIds = async (targetTable: FeatureTypeColumnTargetTable, ids: string[], signal?: AbortSignal): Promise<string[]> => {
+    const filter = encodeURIComponent(JSON.stringify({ [targetTable.id_name]: { $in: ids } }));
+    const wfsUrl =
+        `${targetTable.wfs}` +
+        `${targetTable.wfs.includes("?") ? "&" : "?"}SERVICE=WFS` +
+        `&REQUEST=GetFeature` +
+        `&typename=${targetTable.name}` +
+        `&outputFormat=${"application/json"}` +
+        `&maxFeatures=${ids.length}` +
+        `&filter=${filter}`;
+
+    const api = await getAxiosApi();
+    const { data } = await api.get(wfsUrl, { signal, timeout: LINKED_OBJECTS_TIMEOUT });
+
+    if (!Array.isArray(data)) throw Error(data?.message);
+
+    return data.map((object: Record<string, unknown>) => String(object[targetTable.id_name]));
 };
 
 export const getWMSFeatureInfo = async (

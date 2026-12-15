@@ -48,6 +48,9 @@ let initialFeat: Feature | null = null;
 let lastPointedFeat: Feature | null = null;
 let clipboardFeature: Feature | null = null;
 
+// Stays registered during a link pick mode (not an OL interaction): read at click time
+const isPickingLinkedObjects = () => !!useMapStore.getState().linkedObjectPick;
+
 const useGetInteractionsFuncs = (props: InteractionsProps) => {
     const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature, setClickableFeatures } = useMapStore();
     const { selectedObjects, getCreateContributions, saveContribution, setIsModifying, setSelectedObjects, setFeatureTypeMode } = useContributionStore();
@@ -504,6 +507,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
         // Pass the event with the feature through OL
         const stablePasteHandler = (e: MapBrowserEvent) => {
+            if (isPickingLinkedObjects()) return;
             pasteInteractionFuncRef.current?.(e);
         };
         map?.on("singleclick", stablePasteHandler);
@@ -675,6 +679,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             registeredShortestPathHandlerRef.current = null;
         }
         const stableHandler = (e: MapBrowserEvent) => {
+            if (isPickingLinkedObjects()) return;
             shortestPathInteractionFuncRef.current?.(e);
         };
         map.on("singleclick", stableHandler);
@@ -1141,6 +1146,7 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             clipboardFeature = feature.clone();
 
             const stablePasteHandler = (e: MapBrowserEvent) => {
+                if (isPickingLinkedObjects()) return;
                 pasteInteractionFuncRef.current?.(e);
             };
             map.on("singleclick", stablePasteHandler);

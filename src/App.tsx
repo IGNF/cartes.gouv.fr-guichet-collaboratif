@@ -6,6 +6,7 @@ import { lazy, Suspense } from "react";
 import AppLayout from "./components/Layout/AppLayout";
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { LINKED_OBJECTS_QUERY_KEY } from "./constants";
 import { HOME_URL } from "./constants/urls";
 import Preload from "./components/Preload";
 import LoaderComponent from "./components/LoaderComponent";
@@ -21,7 +22,7 @@ const persister = createAsyncStoragePersister({
 
 const shouldDehydrateQuery = (query: { queryKey: readonly unknown[] }) => {
     const key = String(query.queryKey[0] ?? "");
-    return !key.startsWith("GET_WFS_GET_FEATURES_");
+    return !key.startsWith("GET_WFS_GET_FEATURES_") && !key.startsWith(LINKED_OBJECTS_QUERY_KEY);
 };
 
 export default function App() {

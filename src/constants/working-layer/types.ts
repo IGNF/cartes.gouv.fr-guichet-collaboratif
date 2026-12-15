@@ -1,6 +1,7 @@
 import { Feature } from "ol";
 import { Geometry } from "ol/geom";
 import type { CadastreResponse, getReverseGeocodeInfo } from "@/api/geocodageData";
+import type { FeatureTypeColumnTargetTable } from "@/constants/communities/types";
 
 export enum AutomaticFieldType {
     USER_ID = "userId",
@@ -50,4 +51,10 @@ export interface AutomaticRemoteLookups {
     reverse: () => Promise<Awaited<ReturnType<typeof getReverseGeocodeInfo>>>;
     cadastre: () => Promise<CadastreResponse["features"][0]["properties"] | null>;
     altitude: () => Promise<number | null>;
+}
+
+export interface LinkedObjectPick {
+    columnName: string;
+    targetTable: FeatureTypeColumnTargetTable;
+    onPick: (id: string) => void;
 }

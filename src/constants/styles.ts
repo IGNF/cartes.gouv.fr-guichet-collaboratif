@@ -11,6 +11,8 @@ import {
     POINT_COLOR,
     FILL_COLOR,
     SELECTED_DEFAULT_POLYGON_FILL_COLOR,
+    LINKED_OBJECT_HOVER_COLOR,
+    LINKED_OBJECT_HOVER_FILL_COLOR,
 } from "./colors";
 import { GeometryFeatueParams } from "./reports/types";
 import { Map } from "ol";
@@ -885,3 +887,12 @@ export const getDirectionStyles = (feature: FeatureLike, directionField: Directi
 
     return styles;
 };
+
+const getOutlineStyle = (color: string, fillColor: string, width: number, lineDash?: number[]) =>
+    new Style({
+        stroke: new Stroke({ color, width, lineDash }),
+        fill: new Fill({ color: fillColor }),
+        image: new CircleStyle({ radius: 7, fill: new Fill({ color: fillColor }), stroke: new Stroke({ color, width }) }),
+    });
+
+export const linkedObjectHoverStyle = getOutlineStyle(LINKED_OBJECT_HOVER_COLOR, LINKED_OBJECT_HOVER_FILL_COLOR, 4);

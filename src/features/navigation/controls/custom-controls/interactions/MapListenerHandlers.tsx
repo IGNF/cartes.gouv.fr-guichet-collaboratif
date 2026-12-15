@@ -16,7 +16,7 @@ interface Props {
 }
 
 const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
-    const { map, mapWorkingLayer, clickedControl, setClickedMapFeature, setFeatureInfo, setClickableFeatures } = useMapStore();
+    const { map, mapWorkingLayer, clickedControl, linkedObjectPick, setClickedMapFeature, setFeatureInfo, setClickableFeatures } = useMapStore();
     const { communityLayers } = useCommunityStore();
     const { reports, selectedReport, editReport, selectedFeatures, setSelectedReport, setSelectedFeatures, drawerOpened } = useReportStore();
 
@@ -87,6 +87,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
     const isNotClickable = useMemo(
         () =>
             !!(
+                linkedObjectPick ||
                 (clickedControl &&
                     clickedControl.interaction !== InteractionType.SELECT &&
                     clickedControl.interaction !== InteractionType.REMOVE &&
@@ -98,7 +99,7 @@ const MapListnerHandlers: React.FC<Props> = ({ handleCloseDrawer }) => {
                 selectedFeatures?.find((f) => f?.get("new")) ||
                 (!currentGeoservice?.featureType && !isRasterLayerQueryable && mapWorkingLayer !== REPORTS_LAYER_TYPE)
             ),
-        [clickedControl, editReport, selectedFeatures, currentGeoservice, isRasterLayerQueryable, mapWorkingLayer]
+        [linkedObjectPick, clickedControl, editReport, selectedFeatures, currentGeoservice, isRasterLayerQueryable, mapWorkingLayer]
     );
 
     const shortestPathNetwork = useMemo(() => {

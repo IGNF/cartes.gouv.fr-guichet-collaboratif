@@ -7,8 +7,12 @@ import { useRasterWorkingLayer } from "@/hooks/working-layer/useRasterWorkingLay
 import { useEffect } from "react";
 
 const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & InteractionsProps) => {
-    const { map, clickedControl } = useMapStore();
+    const { map, clickedControl: activeControl, linkedObjectPick } = useMapStore();
+    // Picking linked objects on the map suspends the active tool
+    const clickedControl = linkedObjectPick ? null : activeControl;
     const { isRasterLayer } = useRasterWorkingLayer();
+    // Not `props` as a dependency: it is new on every render, and rebuilding the interaction aborts a drawing in progress
+    const { getInteractionByType, dragInteraction, dragInteractionFunc, splitLineInteractionFuncEnd, splitLineInteractionFuncPointer } = props;
 
     useEffect(() => {
         const shouldManageInteraction = clickedControl?.interaction;
@@ -17,25 +21,25 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
 
         if (shouldManageInteraction) {
             removeInteractionFromMap(clickedControl.interaction, map!);
-            const clickedInteraction = props.getInteractionByType(clickedControl.interaction, clickedControl.target);
+            const clickedInteraction = getInteractionByType(clickedControl.interaction, clickedControl.target);
             addInteractionToMap(clickedInteraction, map!);
 
             didAddInteractions = true;
 
             if (clickedControl.interaction === InteractionType.SELECT && !isRasterLayer) {
-                handleBoxEnd = () => props.dragInteractionFunc();
-                map?.addInteraction(props.dragInteraction);
-                props.dragInteraction.on(["boxend"], handleBoxEnd);
-                props.dragInteraction.setActive(true);
+                handleBoxEnd = () => dragInteractionFunc();
+                map?.addInteraction(dragInteraction);
+                dragInteraction.on(["boxend"], handleBoxEnd);
+                dragInteraction.setActive(true);
 
                 return () => {
                     if (didAddInteractions) {
                         removeInteractionFromMap(clickedControl.interaction, map!);
                         if (handleBoxEnd) {
-                            props.dragInteraction.un(["boxend"], handleBoxEnd);
+                            dragInteraction.un(["boxend"], handleBoxEnd);
                         }
-                        map?.removeInteraction(props.dragInteraction);
-                        props.dragInteraction.setActive(false);
+                        map?.removeInteraction(dragInteraction);
+                        dragInteraction.setActive(false);
                     }
                 };
             }
@@ -44,16 +48,25 @@ const AddOrRemoveMapControlInteraction = (props: InteractionsFuncsProps & Intera
         return () => {
             if (didAddInteractions && clickedControl?.interaction) {
                 removeInteractionFromMap(clickedControl.interaction, map!);
-                map?.un("singleclick", props.splitLineInteractionFuncEnd);
-                map?.un("pointermove", props.splitLineInteractionFuncPointer);
-                map?.removeInteraction(props.dragInteraction);
+                map?.un("singleclick", splitLineInteractionFuncEnd);
+                map?.un("pointermove", splitLineInteractionFuncPointer);
+                map?.removeInteraction(dragInteraction);
                 if (handleBoxEnd) {
-                    props.dragInteraction.un(["boxend"], handleBoxEnd);
+                    dragInteraction.un(["boxend"], handleBoxEnd);
                 }
-                props.dragInteraction.setActive(false);
+                dragInteraction.setActive(false);
             }
         };
-    }, [clickedControl, map, isRasterLayer, props]);
+    }, [
+        clickedControl,
+        map,
+        isRasterLayer,
+        getInteractionByType,
+        dragInteraction,
+        dragInteractionFunc,
+        splitLineInteractionFuncEnd,
+        splitLineInteractionFuncPointer,
+    ]);
     return null;
 };
 

@@ -1,6 +1,7 @@
 import { CustomControlItem, FeatureInfo, FeatureTypeSelectedStyle } from "@/constants/communities/types";
 import { NamedPositionCandidate } from "@/constants/localStorage/types";
 import { ClickedTool } from "@/constants/reports/types";
+import { LinkedObjectPick } from "@/constants/working-layer/types";
 import LayerSwitcher from "geopf-extensions-openlayers/src/packages/Controls/LayerSwitcher/LayerSwitcher";
 import { Feature, Map } from "ol";
 import { Coordinate } from "ol/coordinate";
@@ -32,6 +33,8 @@ interface MapStore {
     setFeatureInfo: (content: string | null, title: string | null, position?: Coordinate) => void;
     clickedTool: ClickedTool;
     setClickedTool: (tool: ClickedTool) => void;
+    linkedObjectPick: LinkedObjectPick | null;
+    setLinkedObjectPick: (pick: LinkedObjectPick | null) => void;
 }
 
 export const useMapStore = create<MapStore>((set, get) => ({
@@ -64,16 +67,18 @@ export const useMapStore = create<MapStore>((set, get) => ({
             set({ featureTypeSelectedStyle: [...currentFeatureTypeStyles, newStyle] });
         }
     },
+    // A pick mode belongs to the form of one object on one working layer
     setClickedMapFeature: (feature) => {
-        set({
+        set((state) => ({
             clickedMapFeature: feature,
-        });
+            linkedObjectPick: feature === state.clickedMapFeature ? state.linkedObjectPick : null,
+        }));
     },
     setWorkingLayerDrawerOpened: (open) => {
         set({ workingLayerDrawerOpened: open });
     },
     setMapWorkingLayer: (layerName) => {
-        set({ mapWorkingLayer: layerName });
+        set((state) => ({ mapWorkingLayer: layerName, linkedObjectPick: layerName === state.mapWorkingLayer ? state.linkedObjectPick : null }));
     },
     setClickableFeatures: (features) => set({ clickableFeatures: features }),
     setClickedControl: (control) => set({ clickedControl: control }),
@@ -96,4 +101,6 @@ export const useMapStore = create<MapStore>((set, get) => ({
                 clicked: state.clickedTool?.name === tool.name ? !state.clickedTool.clicked : true,
             },
         })),
+    linkedObjectPick: null,
+    setLinkedObjectPick: (pick) => set({ linkedObjectPick: pick }),
 }));

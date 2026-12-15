@@ -35,6 +35,7 @@ import { useGetWMSLayerFrTranslations } from "@/hooks/navigation/layers/locale/u
 import { useGetWMTSLayerFrTranslations } from "@/hooks/navigation/layers/locale/useGetWMTSLayer.locale";
 import { useGetInteractionsFuncsFrTranslations } from "@/hooks/navigation/controls/locale/useGetInteractionsFuncs.locale";
 import { useFeatureTypeValidationFrTranslations } from "@/hooks/working-layer/locale/useFeatureTypeValidation.locale";
+import { useLinkedObjectsValidationFrTranslations } from "@/hooks/working-layer/locale/useLinkedObjectsValidation.locale";
 import { useContributionAuthorisationFrTranslations } from "@/hooks/working-layer/locale/useContributionAuthorisation.locale";
 import { useFeatureFormGuardFrTranslations } from "@/hooks/working-layer/locale/useFeatureFormGuard.locale";
 import { DrawerComponentFrTranslations } from "@/components/locale/DrawerComponent.locale";
@@ -52,6 +53,8 @@ import { ShowFeatureTypeFormFrTranslations } from "@/features/working-layer/form
 import { EditFeatureTypeFormFrTranslations } from "@/features/working-layer/forms/locale/EditFeatureTypeForm.locale";
 import { FeatureTypeFormActionsFrTranslations } from "@/features/working-layer/forms/locale/FeatureTypeFormActions.locale";
 import { FeatureTypeFormFieldsFrTranslations } from "@/features/working-layer/forms/locale/FeatureTypeFormFields.locale";
+import { LinkedObjectTagsFrTranslations } from "@/features/working-layer/forms/locale/LinkedObjectTags.locale";
+import { LinkedObjectsFieldFrTranslations } from "@/features/working-layer/forms/locale/LinkedObjectsField.locale";
 import { FeatureTypeFormHeaderFrTranslations } from "@/features/working-layer/forms/locale/FeatureTypeFormHeader.locale";
 import { FeatureTypeFormAutomaticFrTranslations } from "@/features/working-layer/forms/locale/FeatureTypeFormAutomatic.locale";
 import { ClickableFeaturesModalFrTranslations } from "@/features/working-layer/modal/locale/ClickableFeaturesModal.locale";
@@ -116,6 +119,7 @@ export const translations: Translations<"fr"> = {
     useGetWMTSLayer: useGetWMTSLayerFrTranslations,
     useGetInteractionsFuncs: useGetInteractionsFuncsFrTranslations,
     useFeatureTypeValidation: useFeatureTypeValidationFrTranslations,
+    useLinkedObjectsValidation: useLinkedObjectsValidationFrTranslations,
     useContributionAuthorisation: useContributionAuthorisationFrTranslations,
     useFeatureFormGuard: useFeatureFormGuardFrTranslations,
     DrawingControl: DrawingControlFrTranslations,
@@ -130,6 +134,8 @@ export const translations: Translations<"fr"> = {
     EditFeatureTypeForm: EditFeatureTypeFormFrTranslations,
     FeatureTypeFormActions: FeatureTypeFormActionsFrTranslations,
     FeatureTypeFormFields: FeatureTypeFormFieldsFrTranslations,
+    LinkedObjectTags: LinkedObjectTagsFrTranslations,
+    LinkedObjectsField: LinkedObjectsFieldFrTranslations,
     FeatureTypeFormHeader: FeatureTypeFormHeaderFrTranslations,
     FeatureTypeFormAutomatic: FeatureTypeFormAutomaticFrTranslations,
     ClickableFeaturesModal: ClickableFeaturesModalFrTranslations,

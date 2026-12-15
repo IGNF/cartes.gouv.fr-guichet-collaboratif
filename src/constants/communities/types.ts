@@ -95,6 +95,14 @@ export type FeatureTypeStyle = {
     types?: FeatureTypeStyleItem[];
 };
 
+export type FeatureTypeColumnTargetTable = {
+    id: number;
+    name: string;
+    title: string;
+    id_name: string;
+    wfs: string;
+};
+
 export type FeatureTypeColumn = {
     name: string;
     title: string;
@@ -115,6 +123,7 @@ export type FeatureTypeColumn = {
     automatic: boolean;
     formula?: string;
     queryable: boolean;
+    target_table?: FeatureTypeColumnTargetTable | null;
 };
 export type FeatureTypeSelectedStyle = { layer: string; selectedStyle: FeatureTypeStyle };
 
