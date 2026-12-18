@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { FeatureTypeColumn } from "@/constants/communities/types";
 import { useTranslation } from "@/i18n";
+import { isEnumValueAllowed } from "@/constants/communities/utils";
 
 interface ValidationErrors {
     [key: string]: string | null;
@@ -11,7 +12,12 @@ export const useFeatureTypeValidation = () => {
     const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
 
     const validateField = useCallback(
-        (col: FeatureTypeColumn, value: string | number | boolean | File[] | null): string | null => {
+        (
+            col: FeatureTypeColumn,
+            value: string | number | boolean | File[] | null,
+            values?: Record<string, string | number | boolean | File[] | null>,
+            columns?: FeatureTypeColumn[]
+        ): string | null => {
             // Automatic columns are read-only and filled by the application: the user cannot fix them
             if (col.automatic) return null;
 
@@ -21,6 +27,13 @@ export const useFeatureTypeValidation = () => {
 
             if (!col.nullable && (value === null || value === "")) {
                 return t("error_required");
+            }
+
+            // Value not coherent with the value of the column it depends on (condition_field)
+            // Read-only columns are skipped: the user cannot fix them
+            if (values && !col.read_only && !isEnumValueAllowed(col, value, values)) {
+                const parent = columns?.find((column) => column.name === col.condition_field)?.title ?? col.condition_field ?? "";
+                return t("error_condition", { parent });
             }
 
             if (col.type.toLowerCase() === "string" && typeof value === "string") {
@@ -61,7 +74,7 @@ export const useFeatureTypeValidation = () => {
             const errors: ValidationErrors = {};
             columns.forEach((col) => {
                 if (!col.crs) {
-                    const error = validateField(col, formData[col.name]);
+                    const error = validateField(col, formData[col.name], formData, columns);
                     if (error) {
                         errors[col.name] = error;
                     }

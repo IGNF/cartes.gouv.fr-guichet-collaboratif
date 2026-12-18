@@ -20,6 +20,7 @@ export const useFeatureTypeValidationFrTranslations: Translations<"fr">["useFeat
     error_date: "Veuillez entrer une date valide.",
     error_boolean: "Valeur booléenne invalide.",
     error_document: "Erreur lors du téléchargement du fichier.",
+    error_condition: ({ parent }) => `Cette valeur n'est pas compatible avec la valeur du champ « ${parent} » dont elle dépend`,
 };
 
 export const useFeatureTypeValidationEnTranslations: Translations<"en">["useFeatureTypeValidation"] = {
@@ -41,6 +42,7 @@ export const useFeatureTypeValidationEnTranslations: Translations<"en">["useFeat
     error_date: "Please enter a valid date.",
     error_boolean: "Invalid boolean value.",
     error_document: "File upload error.",
+    error_condition: ({ parent }) => `This value is not compatible with the value of the field "${parent}" it depends on.`,
 };
 
 const { i18n } = declareComponentKeys<
@@ -60,6 +62,7 @@ const { i18n } = declareComponentKeys<
     | "error_date"
     | "error_boolean"
     | "error_document"
+    | { K: "error_condition"; P: { parent: string }; R: string }
 >()("useFeatureTypeValidation");
 
 export type I18n = typeof i18n;
