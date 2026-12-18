@@ -10,6 +10,8 @@ type ModaleProps = {
     className?: string;
     onConfirm?: () => void;
     onClose?: () => void;
+    confirmDisabled?: boolean;
+    keepOpenOnConfirm?: boolean;
 };
 
 type ButtonProps = ModalProps.ActionAreaButtonProps;
@@ -24,6 +26,8 @@ const ModaleComponent: React.FC<ModaleProps> = ({
     confirmText = "Confirmer",
     cancelText = "Annuler",
     className = "",
+    confirmDisabled = false,
+    keepOpenOnConfirm = false,
 }) => {
     const cancelButton: ButtonProps | null = onClose
         ? {
@@ -35,6 +39,8 @@ const ModaleComponent: React.FC<ModaleProps> = ({
     const confirmButton: ButtonProps | null = onConfirm
         ? {
               onClick: onConfirm,
+              disabled: confirmDisabled,
+              doClosesModal: !keepOpenOnConfirm,
               children: confirmText,
           }
         : null;

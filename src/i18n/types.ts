@@ -73,6 +73,7 @@ export type ComponentKey =
     | import("../features/working-layer/modal/locale/ClickableFeaturesModal.locale").I18n
     | import("../features/working-layer/modal/searchObjects/locale/SearchTable.locale").I18n
     | import("../features/working-layer/modal/searchObjects/locale/SearchObjectsModal.locale").I18n
+    | import("../features/working-layer/modal/importFile/locale/ImportFileModal.locale").I18n
     | import("../features/working-layer/modal/searchObjects/locale/GroupComponent.locale").I18n
     | import("../features/working-layer/modal/searchObjects/locale/ConfirmDeleteObjectModal.locale").I18n
     | import("../hooks/navigation/layers/locale/useGetReportsLayer.locale").I18n

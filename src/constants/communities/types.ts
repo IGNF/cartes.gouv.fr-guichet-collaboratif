@@ -272,6 +272,7 @@ export enum CommunityLayerFunctionalityType {
     TOOLTIP = "tooltip",
     OVERVIEW = "overview_map_control",
     FUSION = "fusion",
+    IMPORT_FILE = "import_file",
 }
 
 export enum CommunityLayerRoleType {
@@ -294,6 +295,7 @@ export enum InteractionType {
     SHORTEST_PATH = "shortest_path",
     EXPORT_IMAGE = "export_image",
     MERGE_OBJECTS = "merge_objects",
+    IMPORT_FILE = "import_file",
 }
 
 export type CustomControlItem = {

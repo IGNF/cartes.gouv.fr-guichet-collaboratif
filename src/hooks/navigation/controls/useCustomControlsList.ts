@@ -182,6 +182,15 @@ const useCustomControlsList = (t: TranslationFunction<"CustomControls", Componen
             },
             {
                 id: 14,
+                title: t("import_file"),
+                target: "",
+                icon: "fr-icon-file-download-line",
+                disabled: currentCommunityLayer?.role === CommunityLayerRoleType.VISU || mapWorkingLayer === REPORTS_LAYER_TYPE,
+                enabled: true, //!!communityEditableLayers?.length && !!community?.functionalities?.includes(CommunityLayerFunctionalityType.IMPORT_FILE),
+                interaction: InteractionType.IMPORT_FILE,
+            },
+            {
+                id: 15,
                 title: t("export_image"),
                 target: "",
                 icon: "ri-printer-line",

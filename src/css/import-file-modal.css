@@ -1,0 +1,28 @@
+.import-file-dropzone {
+    padding: 1rem;
+    border: 0.125rem solid var(--border-default-grey);
+    border-radius: 0.25rem;
+    transition: background-color 0.15s;
+}
+
+.import-file-dropzone:hover,
+.import-file-dropzone--over {
+    border-color: var(--border-action-high-blue-france);
+    background-color: var(--background-alt-blue-france);
+}
+
+.import-file-dropzone:focus-within {
+    outline: 0.125rem solid var(--border-action-high-blue-france);
+    outline-offset: 0.125rem;
+}
+
+.import-file-table-scroll {
+    max-height: 16rem;
+    overflow: auto;
+}
+
+.import-file-loading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}

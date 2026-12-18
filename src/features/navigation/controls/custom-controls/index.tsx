@@ -19,6 +19,7 @@ import ConfirmMultipleObjectsActionModal from "@/features/working-layer/forms/Co
 import MergeFeatureAttributesModal from "@/features/working-layer/forms/MergeFeatureAttributesModal";
 import { MergeKeepIndex } from "@/constants/contributions/types";
 import SearchObjectsModal from "@/features/working-layer/modal/searchObjects/SearchObjectsModal";
+import ImportFileModal from "@/features/working-layer/modal/importFile/ImportFileModal";
 import ExportMapModal from "./ExportMapModal";
 import NamedPositionModal from "../NamedPositionModal";
 import useKeyEvent from "@/hooks/useKeyEvent";
@@ -83,6 +84,8 @@ const CustomControls = () => {
     const onConfirm = useCallback(
         (control: CustomControlItem) => {
             interactionsFuncs.handleClick(control);
+            // Opens a modal without becoming the active tool; a pending form blocked by the guard stays open
+            if (control.interaction === InteractionType.IMPORT_FILE) return;
             if (
                 control.interaction !== InteractionType.MODIFY &&
                 control.interaction !== InteractionType.TRANSLATE_OBJECT &&
@@ -263,6 +266,7 @@ const CustomControls = () => {
             <SearchObjectsModal />
             <ConfirmMultipleObjectsActionModal action={FeatureTypeFormActionMode.DELETE} onConfirm={handleConfirmDeleteMultiple} />
             <MergeFeatureAttributesModal onConfirm={handleConfirmMerge} />
+            <ImportFileModal />
             <ExportMapModal />
             <NamedPositionModal />
         </>

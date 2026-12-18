@@ -828,16 +828,19 @@ export const formatDateISO = (dateStr?: string): string => {
     return d.toISOString().slice(0, 19).replace("T", " ");
 };
 
-export const escapeCsvValue = (value: unknown): string => {
-    if (value == null || value === "") return "";
+/** CSV cell (RFC 4180): quoted, with doubled quotes, when it holds a quote, the separator or a line break */
+export const escapeCsvValue = (value: unknown, separator = ","): string => {
+    const str = value === null || value === undefined ? "" : String(value);
+    return str.includes('"') || str.includes(separator) || /[\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+};
 
-    let str = String(value);
-
-    if (str.includes('"') || str.includes("\n") || str.includes("\r") || str.includes(",")) {
-        str = `"${str.replace(/\r?\n|\r/g, " ")}"`;
-    }
-
-    return str;
+export const downloadBlob = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 export const toNumber = (value: number | string | null | undefined): number => (typeof value === "string" ? parseFloat(value) : (value as number));
