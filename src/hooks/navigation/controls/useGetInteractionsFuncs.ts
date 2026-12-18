@@ -51,7 +51,7 @@ let clipboardFeature: Feature | null = null;
 const useGetInteractionsFuncs = (props: InteractionsProps) => {
     const { map, mapWorkingLayer, clickedControl, clickedMapFeature, setClickedControl, setClickedMapFeature, setClickableFeatures } = useMapStore();
     const { selectedObjects, getCreateContributions, saveContribution, setIsModifying, setSelectedObjects, setFeatureTypeMode } = useContributionStore();
-    const { searchModal, exportMapModal, confirmMultipleDeselectionModal, mergeFeatureAttributesModal } = useModalStore();
+    const { searchModal, exportMapModal, importFileModal, confirmMultipleDeselectionModal, mergeFeatureAttributesModal } = useModalStore();
     const { communityLayers, addAlertMessage, removeAlertMessage } = useCommunityStore();
     const authoriseContribution = useContributionAuthorisation();
     const refreshAutomaticFields = useRefreshAutomaticFields();
@@ -885,6 +885,10 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
 
     const handleClick = useCallback(
         (control: CustomControlItem) => {
+            if (control.interaction === InteractionType.IMPORT_FILE) {
+                guardPendingFeatureForm(() => importFileModal.open());
+                return;
+            }
             if (control.interaction !== InteractionType.SHORTEST_PATH) {
                 clearShortestPathStart();
             }
@@ -1004,6 +1008,8 @@ const useGetInteractionsFuncs = (props: InteractionsProps) => {
             setSelectedObjects,
             setClickedControl,
             exportMapModal,
+            importFileModal,
+            guardPendingFeatureForm,
             clearShortestPathStart,
             addAlertMessage,
             shortestPathLayerNames,

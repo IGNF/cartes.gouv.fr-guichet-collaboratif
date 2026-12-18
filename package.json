@@ -40,6 +40,7 @@
         "lint-staged": "17.7.0",
         "oidc-spa": "10.2.19",
         "ol": "10.11.0",
+        "papaparse": "5.7.2",
         "pdf-lib": "1.17.1",
         "prettier": "3.10.2",
         "proj4": "2.23.0",
@@ -52,6 +53,7 @@
     "devDependencies": {
         "@eslint/js": "10.0.1",
         "@types/node": "26.6.12",
+        "@types/papaparse": "5.5.3",
         "@types/react": "19.3.3",
         "@types/react-csv": "1.1.10",
         "@types/react-dom": "19.3.0",

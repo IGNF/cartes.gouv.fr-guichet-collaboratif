@@ -13,6 +13,7 @@ export const CustomControlsFrTranslations: Translations<"fr">["CustomControls"] 
     measure_azim: "Mesurer un azimut",
     please_select_object: "Veuillez sélectionner un objet",
     export_image: "Exporter la carte en image",
+    import_file: "Importer un fichier",
     copy_object: "Copier un objet",
     paste_object: "Coller un objet",
     shortest_path: "Créer un plus court chemin",
@@ -31,6 +32,7 @@ export const CustomControlsEnTranslations: Translations<"en">["CustomControls"] 
     measure_azim: "Measure an azimuth",
     please_select_object: "Please select an object",
     export_image: "Export map as an image",
+    import_file: "Import a file",
     copy_object: "Copy an object",
     paste_object: "Paste an object",
     shortest_path: "Create a shortest path",
@@ -49,6 +51,7 @@ const { i18n } = declareComponentKeys<
     | "measure_azim"
     | "please_select_object"
     | "export_image"
+    | "import_file"
     | "copy_object"
     | "paste_object"
     | "shortest_path"

@@ -71,6 +71,7 @@ import { ConfirmMultipleDeselectionFrTranslations } from "@/features/navigation/
 import { ExportMapModalFrTranslations } from "@/features/navigation/controls/custom-controls/locale/ExportMapModal.locale";
 import { useOperatorListFrTranslations } from "@/hooks/working-layer/locale/useOperatorList.locale";
 import { SearchTableFrTranslations } from "@/features/working-layer/modal/searchObjects/locale/SearchTable.locale";
+import { ImportFileModalFrTranslations } from "@/features/working-layer/modal/importFile/locale/ImportFileModal.locale";
 import { SearchObjectsModalFrTranslations } from "@/features/working-layer/modal/searchObjects/locale/SearchObjectsModal.locale";
 import { GroupComponentFrTranslations } from "@/features/working-layer/modal/searchObjects/locale/GroupComponent.locale";
 import { ConfirmDeleteObjectModalFrTranslations } from "@/features/working-layer/modal/searchObjects/locale/ConfirmDeleteObjectModal.locale";
@@ -150,6 +151,7 @@ export const translations: Translations<"fr"> = {
     useOperatorList: useOperatorListFrTranslations,
     SearchTable: SearchTableFrTranslations,
     SearchObjectsModal: SearchObjectsModalFrTranslations,
+    ImportFileModal: ImportFileModalFrTranslations,
     GroupComponent: GroupComponentFrTranslations,
     ConfirmDeleteObjectModal: ConfirmDeleteObjectModalFrTranslations,
     SelectionExportModal: SelectionExportModalFrTranslations,

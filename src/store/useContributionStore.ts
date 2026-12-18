@@ -26,6 +26,7 @@ interface ContributionStore {
     setReviewContribution: (isReview: boolean) => void;
     setContrToCancel: (contributions: Contribution[]) => void;
     saveContribution: (feat: Feature, type: ContributionType, initialFeat: Feature | null, mapWorkingLayer: string) => void;
+    saveCreateContributions: (features: Feature[], mapWorkingLayer: string) => void;
     setIsModifying: (isModifying: boolean) => void;
     setFeatureTypeMode: (mode: FeatureTypeMode) => void;
     setSelectedObjects: (objects: Feature[]) => void;
@@ -100,5 +101,24 @@ export const useContributionStore = create<ContributionStore>((set, get) => ({
             }
         }
         setContributions(newContributions);
+    },
+    saveCreateContributions: (features, mapWorkingLayer) => {
+        let contributions = get().contributions;
+        features.forEach((feat) => {
+            const featBackendId = getFeatureBackendId(feat);
+            const contrExist = contributions.find(
+                (contr) =>
+                    contr.feature === feat ||
+                    (featBackendId !== undefined && contr.layer === mapWorkingLayer && getFeatureBackendId(contr.feature) === featBackendId)
+            );
+            const newContr: Contribution = {
+                feature: feat,
+                initialFeature: contrExist ? contrExist.initialFeature : feat.clone(),
+                layer: mapWorkingLayer,
+                type: ContributionType.CREATE,
+            };
+            contributions = contrExist ? [...contributions.filter((contr) => contr.feature !== contrExist.feature), newContr] : [...contributions, newContr];
+        });
+        set({ contributions });
     },
 }));
